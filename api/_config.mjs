@@ -10,7 +10,8 @@ const TESTNET = {
   webauthnVerifierAddress: 'CC7EKIHQP3TN4CARQDND6CEOY2UXLWWC2X5GHTD5NLAT7BG5GPZIOM3F',
   // Proxy de relayer público da Stellar para testnet (paga as taxas)
   relayerUpstream: 'https://smart-account-relayer-proxy.sdf-ecosystem.workers.dev',
-  explorer: 'https://stellar.expert/explorer/testnet'
+  explorer: 'https://stellar.expert/explorer/testnet',
+  horizonUrl: 'https://horizon-testnet.stellar.org'
 };
 
 const env = (k) => (process.env[k] || '').trim();
@@ -36,7 +37,8 @@ export function network() {
     accountWasmHash: env('ACCOUNT_WASM_HASH') || TESTNET.accountWasmHash,
     webauthnVerifierAddress: env('WEBAUTHN_VERIFIER_ADDRESS') || TESTNET.webauthnVerifierAddress,
     relayerUpstream: env('RELAYER_UPSTREAM_URL') || TESTNET.relayerUpstream,
-    explorer: TESTNET.explorer
+    explorer: TESTNET.explorer,
+    horizonUrl: env('HORIZON_URL') || TESTNET.horizonUrl
   };
 }
 
@@ -54,6 +56,10 @@ export function token(net = network()) {
   if (!issuer) return { code, contract: null, decimals: 7 };
   return { code, contract: new Asset(code, issuer.publicKey()).contractId(net.networkPassphrase), decimals: 7, issuer: issuer.publicKey() };
 }
+
+// Limites de cada conversão, em reais.
+export const CONVERT_MIN_REAIS = 0.01;
+export const CONVERT_MAX_REAIS = 5000;
 
 // Tokens que a carteira reconhece e converte em BRZ.
 // Testnet: emissores de teste da Circle (USDC/EURC) e o XLM nativo.

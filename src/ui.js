@@ -846,6 +846,8 @@ routes.metas = () => tabTop('Metas', 'Separe dinheiro para seus objetivos') + bo
 
 /* ---------- Perfil (com Voltar) ---------- */
 /* ---------- Carteira de autocustódia (smart account Stellar + passkey) ---------- */
+// Lê quantidades digitadas no formato brasileiro ("1.234,56") ou com ponto decimal ("1234.56").
+const parseAmt = (v) => { v = String(v || '').trim().replace(/\s/g, ''); if (v.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(v)) v = v.replace(/\./g, '').replace(',', '.'); const n = Number(v); return isFinite(n) && n > 0 ? n : 0; };
 // tmp.w guarda o estado da tela: busy, cfg, bal (centavos), msg, err, last (hash da última transação)
 routes.carteira = () => {
   const w = S.wallet;
@@ -853,7 +855,7 @@ routes.carteira = () => {
   const busy = st.busy;
   const isTest = !st.cfg || st.cfg.network === 'testnet';
   const net = isTest ? '<span class="' + BADGE_GOLD + '">' + I('new_releases', 'text-label-lg') + 'Testnet</span>' : '<span class="' + BADGE_OK + '">' + I('verified', 'text-label-lg') + 'Rede principal</span>';
-  const msg = (st.err ? '<p class="' + ERR + '" role="alert">' + esc(st.err) + '</p>' : '') + (st.msg ? '<p class="font-body text-body-sm text-light-tertiary" role="status">' + esc(st.msg) + '</p>' : '');
+  const msg = (st.err && !st.confirm ? '<p class="' + ERR + '" role="alert">' + esc(st.err) + '</p>' : '') + (st.msg ? '<p class="font-body text-body-sm text-light-tertiary" role="status">' + esc(st.msg) + '</p>' : '');
   const explorer = (kind, id) => st.cfg ? '<a href="' + esc(st.cfg.explorer + '/' + kind + '/' + id) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary underline">' + I('ios_share', 'text-body-md') + 'Ver no explorador</a>' : '';
   const point = (icn, t, d) => '<div class="flex items-start gap-gutter-sm">' + I(icn, 'text-light-tertiary text-title-md shrink-0') + '<p><strong class="text-light-on-surface">' + t + '</strong> ' + d + '</p></div>';
 
@@ -902,15 +904,23 @@ routes.carteira = () => {
         others.map((a) => {
           const rowTop = '<div class="flex items-center justify-between gap-gutter-md"><div class="min-w-0"><strong class="block font-label text-label-lg ' + NUM + '">' + qty(a.amount) + ' ' + esc(a.code) + '</strong><span class="' + SMALL + ' ' + NUM + '">≈ ' + brl(a.cents) + '</span></div>';
           if (st.confirm === a.code) {
-            // Etapa de aprovação: o usuário vê o que vai acontecer e aprova com a passkey.
+            // Etapa de aprovação: escolhe quanto converter, vê o que vai acontecer e aprova com a passkey.
+            const over = a.amount > a.max;
+            const val0 = st.camt != null ? st.camt : String(a.max).replace('.', ',');
+            const recv = Math.floor(parseAmt(val0) * (a.brl || 0) * 100);
             return '<div class="flex flex-col gap-gutter-md py-gutter-md border-t border-light-outline-variant">' + rowTop + '</div>' +
               '<div class="rounded-lg bg-light-surface-container-low p-gutter-lg flex flex-col gap-gutter-sm">' +
                 '<h3 class="font-headline text-title-md">Aprovar conversão</h3>' +
-                kv('Você envia', qty(a.amount) + ' ' + esc(a.code), NUM) +
-                kv('Você recebe', '≈ ' + brl(a.cents) + ' em ' + esc(code), NUM + ' text-light-tertiary') +
-                kv('Cotação', '1 ' + esc(a.code) + ' = ' + brl(Math.round((a.cents / a.amount) || 0)), NUM) +
+                (over ? '<p class="font-body text-body-sm text-light-on-secondary-container bg-light-secondary-container rounded-md p-gutter-md">Seu saldo passa do limite de ' + brl(st.maxCents || 500000) + ' por conversão. Convertemos até ' + qty(a.max) + ' ' + esc(a.code) + ' agora; o restante continua na sua carteira para a próxima conversão.</p>' : '') +
+                '<div class="flex flex-col gap-gutter-xs"><label for="wca" class="' + LBL + '">Quanto ' + esc(a.code) + ' converter</label>' +
+                  '<div class="flex items-center gap-gutter-sm"><input id="wca" data-code="' + esc(a.code) + '" class="' + INP + ' tabular-nums" inputmode="decimal" autocomplete="off" value="' + esc(val0) + '">' +
+                  '<button type="button" data-act="wcamax" data-code="' + esc(a.code) + '" class="' + CHIP + '">Máx.</button></div>' +
+                  '<span class="' + SMALL + '">Máximo agora: ' + qty(a.max) + ' ' + esc(a.code) + ' (limite de ' + brl(st.maxCents || 500000) + ' por conversão)</span></div>' +
+                kv('Você recebe', '<span id="wcrecv">≈ ' + brl(recv) + '</span> em ' + esc(code), NUM + ' text-light-tertiary') +
+                kv('Cotação', '1 ' + esc(a.code) + ' = ' + brl(Math.round((a.brl || 0) * 100)), NUM) +
                 kv('Taxa de rede', 'Paga pelo Soberano') +
-                '<p class="' + SMALL + '">O valor final usa a cotação do momento da confirmação.</p>' +
+                (st.err ? '<p class="' + ERR + '" role="alert">' + esc(st.err) + '</p>' : '') +
+                '<p class="' + SMALL + '">Se algo não bater na hora de confirmar, o valor volta inteiro para a sua carteira.</p>' +
               '</div>' +
               btnRow('<button type="button" data-act="wconvno" class="' + B_OUT + '"' + (busy ? ' disabled' : '') + '>Cancelar</button>',
                 '<button type="button" data-act="wconv" data-code="' + esc(a.code) + '" class="' + B_PRI + '"' + (busy ? ' disabled' : '') + '>' + I('fingerprint', 'text-title-md') + (busy === 'conv-' + a.code ? 'Confirme…' : 'Aprovar') + '</button>') +
@@ -953,9 +963,12 @@ function walletAfter() {
   loadWallet().then((W) => W.config().then((cfg) => {
     st.cfg = cfg;
     if (!S.wallet) { if (current() === 'carteira') render(); return; }
-    return walletBalance().then(() => W.retryPending(S.wallet.contractId)).then((n) => {
-      if (n) { st.msg = 'Uma conversão que tinha ficado pendente foi concluída.'; return walletBalance(); }
-    });
+    return walletBalance().then(() => W.retryPending(S.wallet.contractId)).then((r) => {
+      if (r.converted || r.refunded) {
+        st.msg = [r.converted ? r.converted + ' conversão(ões) pendente(s) concluída(s).' : '', r.refunded ? r.refunded + ' envio(s) que passaram do limite foram devolvidos à sua carteira.' : ''].filter(Boolean).join(' ');
+        return walletBalance();
+      }
+    }).catch(() => {});
   })).catch((e) => { st.err = wErr(e); if (current() === 'carteira') render(); });
 }
 function walletBalance(silent) {
@@ -966,9 +979,9 @@ function walletBalance(silent) {
   return loadWallet().then((W) => W.balances(S.wallet.contractId)).then((b) => {
     const sig = JSON.stringify([b.brz, b.assets.map((a) => a.units)]);
     const changed = sig !== st.sig;
-    st.sig = sig; st.bal = b.brz; st.assets = b.assets; st.quoteEstimated = b.quoteEstimated; st.loading = false;
+    st.sig = sig; st.bal = b.brz; st.assets = b.assets; st.quoteEstimated = b.quoteEstimated; st.maxCents = b.maxCents; st.loading = false;
     // Atualização automática: não redesenha se nada mudou ou se a pessoa está digitando.
-    const typing = ['wto', 'wsa', 'wda'].some((id) => { const el = $('#' + id); return el && (el.value || el === document.activeElement); });
+    const typing = ['wto', 'wsa', 'wda', 'wca'].some((id) => { const el = $('#' + id); return el && (el.value || el === document.activeElement); });
     if (mine() && (!silent || (changed && !typing))) render();
   }).catch((e) => { st.loading = false; if (!silent) { st.err = wErr(e); if (mine()) render(); } });
 }

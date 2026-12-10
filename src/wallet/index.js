@@ -88,57 +88,59 @@ async function balances(contractId) {
   const assets = await Promise.all((c.assets || []).map(async (a) => {
     const units = await tokenUnits(c, a.contract, contractId);
     const amount = Number(units) / 10 ** a.decimals;
-    return { code: a.code, units: units.toString(), amount, cents: Math.floor(amount * (a.brl || 0) * 100) };
+    return { code: a.code, units: units.toString(), amount, cents: Math.floor(amount * (a.brl || 0) * 100), brl: a.brl, max: maxConvertible(c, a, amount) };
   }));
-  return { brz, assets, quoteEstimated: !!c.quoteEstimated };
+  return { brz, assets, quoteEstimated: !!c.quoteEstimated, maxCents: c.convertMaxCents || 500000 };
 }
 
-// Converte todo o saldo de um token (XLM, USDC ou EURC) em BRZ:
-// 1) o usuário assina com a passkey o envio do token para o tesouro;
-// 2) o servidor confere na rede e credita o BRZ equivalente.
-async function convert(contractId, code) {
+// Quanto dá para converter de um token de uma vez, respeitando o limite em reais (com folga de 2%
+// para a cotação mexer entre a aprovação e a confirmação).
+function maxConvertible(c, a, balance) {
+  const maxReais = ((c.convertMaxCents || 500000) / 100) * 0.98;
+  const byLimit = a.brl > 0 ? Math.floor((maxReais / a.brl) * 1e7) / 1e7 : balance;
+  return Math.min(balance, byLimit);
+}
+
+// Converte uma quantidade de um token (XLM, USDC ou EURC) em BRZ:
+// 1) confere o limite ANTES de mover qualquer coisa;
+// 2) o usuário assina com a passkey o envio para o tesouro;
+// 3) o servidor confere na rede e credita o BRZ — ou devolve o token se algo não bater.
+async function convert(contractId, code, amount) {
   const c = await config();
   const a = (c.assets || []).find((x) => x.code === code);
   if (!a || !c.treasury) throw new Error('Conversão indisponível no momento.');
-  const units = await tokenUnits(c, a.contract, contractId);
-  if (units <= 0n) throw new Error('Não há ' + code + ' para converter.');
+  const balance = Number(await tokenUnits(c, a.contract, contractId)) / 10 ** a.decimals;
+  amount = Math.floor(Number(amount) * 1e7) / 1e7;
+  if (!(amount > 0)) throw new Error('Digite quanto ' + code + ' você quer converter.');
+  if (amount > balance) throw new Error('Você tem ' + balance.toLocaleString('pt-BR', { maximumFractionDigits: 7 }) + ' ' + code + '. Reduza o valor.');
+  const reais = amount * a.brl;
+  if (reais * 100 < (c.convertMinCents || 1)) throw new Error('Valor pequeno demais para converter.');
+  const max = maxConvertible(c, a, balance);
+  if (amount > max) {
+    const lim = ((c.convertMaxCents || 500000) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    throw new Error('Limite de ' + lim + ' por conversão. Reduza para até ' + max.toLocaleString('pt-BR', { maximumFractionDigits: 7 }) + ' ' + code + '. Nada saiu da sua carteira.');
+  }
   const k = await getKit();
   if (!k.isConnected) await k.connectWallet({ prompt: true });
-  const sent = await k.transfer(a.contract, c.treasury, Number(units) / 10 ** a.decimals);
-  if (!sent.success) throw new Error(failMsg(sent, 'O envio para conversão falhou.'));
-  pending(contractId, sent.hash, true);
-  const j = await claimConversion(contractId, sent.hash);
-  if (!j.success) throw new Error((j.error || 'A conversão falhou.') + ' Vamos tentar de novo na próxima vez que você abrir a carteira.');
+  const sent = await k.transfer(a.contract, c.treasury, amount);
+  if (!sent.success) throw new Error(failMsg(sent, 'O envio para conversão falhou. Nada saiu da sua carteira.'));
+  const j = await postConvert({ hash: sent.hash, wallet: contractId });
+  if (j.refunded) throw new Error(j.error);
+  if (!j.success) throw new Error((j.error || 'A conversão não terminou.') + ' Seu ' + code + ' está seguro: ao abrir a carteira de novo, convertemos ou devolvemos automaticamente.');
   return { hash: j.hash, cents: j.cents, from: j.from, amount: j.amount };
 }
 
-// Envios para conversão que ainda não viraram BRZ (ex.: a internet caiu no meio). Ficam no aparelho.
-const PKEY = 'soberano-conv-pending';
-function pending(wallet, hash, add) {
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(PKEY) || '[]'); } catch (e) { list = []; }
-  list = list.filter((x) => x.hash !== hash);
-  if (add) list.push({ wallet, hash, at: Date.now() });
-  try { localStorage.setItem(PKEY, JSON.stringify(list.slice(-20))); } catch (e) {}
-  return list;
-}
-async function claimConversion(wallet, hash) {
-  const r = await fetch('/api/convert', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ hash, wallet })
-  });
+async function postConvert(body) {
+  const r = await fetch('/api/convert', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  // Sucesso, já convertido ou envio inválido: não adianta tentar de novo.
-  if (r.ok || r.status === 409 || r.status === 400) pending(wallet, hash, false);
-  return Object.assign({ success: r.ok && j.success }, j);
+  return Object.assign({}, j, { success: r.ok && !!j.success });
 }
-// Tenta de novo as conversões pendentes desta carteira. Devolve quantas deram certo.
+
+// Resolve envios que ficaram no meio do caminho (convertidos ou devolvidos pelo servidor).
 async function retryPending(wallet) {
-  const list = pending(wallet, '', false).filter((x) => x.wallet === wallet);
-  let ok = 0;
-  for (const p of list) { try { if ((await claimConversion(wallet, p.hash)).success) ok++; } catch (e) {} }
-  return ok;
+  const j = await postConvert({ wallet });
+  const list = j.results || [];
+  return { converted: list.filter((x) => x.success).length, refunded: list.filter((x) => x.refunded).length };
 }
 
 // Só testnet: pede XLM de teste ao Friendbot e manda para a carteira.
@@ -175,7 +177,9 @@ async function testDeposit(contractId, amountCents) {
   return { hash: j.hash };
 }
 
+async function maxConvertibleFor(code, balance) { const c = await config(); const a = (c.assets || []).find((x) => x.code === code); return a ? maxConvertible(c, a, balance) : 0; }
+
 async function disconnect() { if (kit) await kit.disconnect(); }
 
-window.SoberanoWallet = { supported, config, create, connect, balanceCents, balances, convert, retryPending, fundTestXlm, transfer, testDeposit, disconnect };
+window.SoberanoWallet = { supported, config, create, connect, balanceCents, balances, convert, retryPending, maxConvertibleFor, fundTestXlm, transfer, testDeposit, disconnect };
 window.dispatchEvent(new Event('soberano-wallet-ready'));

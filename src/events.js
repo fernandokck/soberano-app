@@ -72,15 +72,29 @@ document.addEventListener('click', (e) => {
     }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); });
     return;
   }
-  if (act === 'wconvask') { const st = tmp.w || (tmp.w = {}); if (st.busy) return; st.confirm = a.dataset.code; st.err = ''; st.msg = ''; render(); return; }
-  if (act === 'wconvno') { const st = tmp.w || (tmp.w = {}); st.confirm = null; render(); return; }
+  if (act === 'wconvask') { const st = tmp.w || (tmp.w = {}); if (st.busy) return; st.confirm = a.dataset.code; st.camt = null; st.err = ''; st.msg = ''; render(); const i = $('#wca'); if (i) i.focus(); return; }
+  if (act === 'wconvno') { const st = tmp.w || (tmp.w = {}); st.confirm = null; st.camt = null; st.err = ''; render(); return; }
+  if (act === 'wcamax') { const st = tmp.w || (tmp.w = {}); const as = (st.assets || []).find((x) => x.code === a.dataset.code); if (as) { st.camt = String(as.max).replace('.', ','); st.err = ''; render(); } return; }
   if (act === 'wconv' || act === 'wxlm') {
     const st = tmp.w || (tmp.w = {});
     if (!S.wallet || st.busy) return;
     const code = a.dataset.code;
+    let amt = 0;
+    if (act === 'wconv') {
+      // Confere tudo ANTES de pedir a passkey: nada sai da carteira se o valor não puder ser convertido.
+      st.camt = val('wca');
+      amt = parseAmt(st.camt);
+      const as = (st.assets || []).find((x) => x.code === code) || { amount: 0, max: 0, brl: 0 };
+      const q = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 7 });
+      st.err = !amt ? 'Digite quanto ' + code + ' você quer converter.'
+        : amt > as.amount ? 'Você tem ' + q(as.amount) + ' ' + code + '. Reduza o valor.'
+        : amt > as.max ? 'Passa do limite de ' + brl(st.maxCents || 500000) + ' por conversão. Reduza para até ' + q(as.max) + ' ' + code + '.'
+        : amt * as.brl < 0.01 ? 'Valor pequeno demais para converter.' : '';
+      if (st.err) { render(); return; }
+    }
     st.busy = act === 'wconv' ? 'conv-' + code : 'xlm'; st.err = ''; st.msg = ''; render();
-    loadWallet().then((W) => (act === 'wconv' ? W.convert(S.wallet.contractId, code) : W.fundTestXlm())).then((r) => {
-      st.busy = null; st.confirm = null; st.last = r.hash;
+    loadWallet().then((W) => (act === 'wconv' ? W.convert(S.wallet.contractId, code, amt) : W.fundTestXlm())).then((r) => {
+      st.busy = null; st.confirm = null; st.camt = null; st.last = r.hash;
       st.msg = act === 'wconv'
         ? r.amount.toLocaleString('pt-BR', { maximumFractionDigits: 7 }) + ' ' + r.from + ' viraram ' + brl(r.cents) + ' em BRZ.'
         : 'XLM de teste recebido. Agora é só converter.';
@@ -245,6 +259,11 @@ document.addEventListener('input', (e) => {
       const sim = $('#vsim');
       if (sim) sim.innerHTML = '<div><p class="' + SMALL + '">Rendimento em 12 meses</p><p class="font-headline text-title-lg text-light-tertiary ' + NUM + '">+ ' + brl(Math.round(c * RATE / 100)) + '</p></div><div><p class="' + SMALL + '">+ Limite no cartão (70%)</p><p class="font-headline text-title-lg text-light-on-surface ' + NUM + '">+ ' + brl(Math.round(c * LTV)) + '</p></div>';
     }
+  }
+  if (t.id === 'wca' && tmp.w) {
+    const as = (tmp.w.assets || []).find((x) => x.code === t.dataset.code);
+    const out = $('#wcrecv'); tmp.w.camt = t.value;
+    if (as && out) out.textContent = '≈ ' + brl(Math.floor(parseAmt(t.value) * (as.brl || 0) * 100));
   }
   if (t.id === 'xq') { tmp.q = t.value; const pos = t.selectionStart; render(); const n = $('#xq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (t.id === 'sq') { tmp.sq = t.value; const pos = t.selectionStart; render(); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); }
