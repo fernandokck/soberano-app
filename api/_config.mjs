@@ -71,7 +71,7 @@ export function depositAssets(net = network()) {
 }
 
 // Cotação em reais (CoinGecko), guardada por 60 s. Se a API falhar, usa um valor de referência e avisa.
-const FALLBACK_BRL = { XLM: 1.5, USDC: 5.4, EURC: 6.2 };
+const FALLBACK_BRL = { XLM: 0.7, USDC: 5.8, EURC: 6.2 };
 let quoteCache = null;
 export async function quotesBRL() {
   if (quoteCache && Date.now() - quoteCache.at < 60000) return quoteCache.data;
