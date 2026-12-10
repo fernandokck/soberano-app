@@ -55,6 +55,38 @@ export function token(net = network()) {
   return { code, contract: new Asset(code, issuer.publicKey()).contractId(net.networkPassphrase), decimals: 7, issuer: issuer.publicKey() };
 }
 
+// Tokens que a carteira reconhece e converte em BRZ.
+// Testnet: emissores de teste da Circle (USDC/EURC) e o XLM nativo.
+const TESTNET_ISSUERS = {
+  USDC: 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5',
+  EURC: 'GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO'
+};
+export function depositAssets(net = network()) {
+  if (net.name !== 'testnet') return [];
+  return [
+    { code: 'XLM', asset: Asset.native() },
+    { code: 'USDC', asset: new Asset('USDC', TESTNET_ISSUERS.USDC) },
+    { code: 'EURC', asset: new Asset('EURC', TESTNET_ISSUERS.EURC) }
+  ].map((a) => ({ code: a.code, asset: a.asset, contract: a.asset.contractId(net.networkPassphrase), decimals: 7 }));
+}
+
+// Cotação em reais (CoinGecko), guardada por 60 s. Se a API falhar, usa um valor de referência e avisa.
+const FALLBACK_BRL = { XLM: 1.5, USDC: 5.4, EURC: 6.2 };
+let quoteCache = null;
+export async function quotesBRL() {
+  if (quoteCache && Date.now() - quoteCache.at < 60000) return quoteCache.data;
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=stellar,usd-coin,euro-coin&vs_currencies=brl', { signal: AbortSignal.timeout(6000) });
+    const j = await r.json();
+    const data = { XLM: j.stellar.brl, USDC: j['usd-coin'].brl, EURC: j['euro-coin'].brl, estimated: false };
+    if (!(data.XLM > 0 && data.USDC > 0 && data.EURC > 0)) throw new Error('cotação incompleta');
+    quoteCache = { at: Date.now(), data };
+    return data;
+  } catch (e) {
+    return Object.assign({ estimated: true }, FALLBACK_BRL);
+  }
+}
+
 export function json(res, status, body) {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');

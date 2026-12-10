@@ -1,36 +1,11 @@
 // POST /api/faucet — SÓ TESTNET. Simula a chegada de um PIX: o emissor de teste
 // cria "BRZ de teste" e envia para a carteira do usuário. Em produção, quem faz isso
 // é o parceiro de PIX (Transfero/Avenia), nunca o Soberano.
-import { rpc, Contract, TransactionBuilder, Operation, Address, Asset, StrKey, nativeToScVal, xdr, BASE_FEE } from '@stellar/stellar-sdk';
+import { rpc, StrKey } from '@stellar/stellar-sdk';
 import { network, testIssuer, token, json } from './_config.mjs';
+import { ensureIssuer, ensureTokenContract, mint } from './_stellar.mjs';
 
 const MAX_REAIS = 1000;
-
-async function submit(server, net, signer, op) {
-  const account = await server.getAccount(signer.publicKey());
-  const tx = new TransactionBuilder(account, { fee: BASE_FEE, networkPassphrase: net.networkPassphrase })
-    .addOperation(op).setTimeout(60).build();
-  const prepared = await server.prepareTransaction(tx);
-  prepared.sign(signer);
-  const sent = await server.sendTransaction(prepared);
-  if (sent.status === 'ERROR') throw new Error('Envio recusado pela rede');
-  const done = await server.pollTransaction(sent.hash, { attempts: 20 });
-  if (done.status !== 'SUCCESS') throw new Error('Transação falhou: ' + done.status);
-  return sent.hash;
-}
-
-async function ensureIssuer(server, issuer) {
-  try { await server.getAccount(issuer.publicKey()); }
-  catch (e) { await server.fundAddress(issuer.publicKey()); }
-}
-
-async function ensureTokenContract(server, net, issuer, tk) {
-  try {
-    await server.getContractData(tk.contract, xdr.ScVal.scvLedgerKeyContractInstance(), rpc.Durability.Persistent);
-  } catch (e) {
-    await submit(server, net, issuer, Operation.createStellarAssetContract({ asset: new Asset(tk.code, issuer.publicKey()) }));
-  }
-}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return json(res, 405, { success: false, error: 'Use POST' });
@@ -49,10 +24,9 @@ export default async function handler(req, res) {
   const units = BigInt(Math.round(reais * 100)) * 100000n; // 7 casas decimais
   const server = new rpc.Server(net.rpcUrl);
   try {
-    await ensureIssuer(server, issuer);
+    await ensureIssuer(server, net, issuer);
     await ensureTokenContract(server, net, issuer, tk);
-    const mint = new Contract(tk.contract).call('mint', new Address(to).toScVal(), nativeToScVal(units, { type: 'i128' }));
-    const hash = await submit(server, net, issuer, mint);
+    const hash = await mint(server, net, issuer, tk, to, units);
     json(res, 200, { success: true, hash });
   } catch (e) {
     json(res, 502, { success: false, error: e && e.message ? e.message : 'Falha no depósito de teste' });

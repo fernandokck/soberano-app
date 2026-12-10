@@ -1,11 +1,13 @@
 // GET /api/config — configuração pública que o app precisa para criar e usar a carteira.
 // Nada secreto sai daqui.
-import { network, token, json } from './_config.mjs';
+import { network, token, testIssuer, depositAssets, quotesBRL, json } from './_config.mjs';
 
-export default function handler(req, res) {
+export default async function handler(req, res) {
   if (req.method !== 'GET') return json(res, 405, { error: 'Use GET' });
   const net = network();
   const tk = token(net);
+  const issuer = net.name === 'testnet' ? testIssuer() : null;
+  const q = await quotesBRL();
   json(res, 200, {
     network: net.name,
     rpcUrl: net.rpcUrl,
@@ -14,6 +16,12 @@ export default function handler(req, res) {
     webauthnVerifierAddress: net.webauthnVerifierAddress,
     explorer: net.explorer,
     token: { code: tk.code, contract: tk.contract, decimals: tk.decimals },
+    // Tokens que a carteira reconhece e converte em BRZ, com a cotação em reais
+    assets: depositAssets(net).map((a) => ({ code: a.code, contract: a.contract, decimals: a.decimals, brl: q[a.code] })),
+    quoteEstimated: !!q.estimated,
+    nativeContract: depositAssets(net).find((a) => a.code === 'XLM')?.contract || null,
+    // Tesouro que recebe o token e emite BRZ de teste
+    treasury: issuer && tk.contract ? issuer.publicKey() : null,
     testDeposits: net.name === 'testnet' && !!tk.issuer
   });
 }

@@ -72,6 +72,20 @@ document.addEventListener('click', (e) => {
     }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); });
     return;
   }
+  if (act === 'wconv' || act === 'wxlm') {
+    const st = tmp.w || (tmp.w = {});
+    if (!S.wallet || st.busy) return;
+    const code = a.dataset.code;
+    st.busy = act === 'wconv' ? 'conv-' + code : 'xlm'; st.err = ''; st.msg = ''; render();
+    loadWallet().then((W) => (act === 'wconv' ? W.convert(S.wallet.contractId, code) : W.fundTestXlm())).then((r) => {
+      st.busy = null; st.last = r.hash;
+      st.msg = act === 'wconv'
+        ? r.amount.toLocaleString('pt-BR', { maximumFractionDigits: 7 }) + ' ' + r.from + ' viraram ' + brl(r.cents) + ' em BRZ.'
+        : 'XLM de teste recebido. Agora é só converter.';
+      render(); walletBalance();
+    }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); walletBalance(true); });
+    return;
+  }
   if (act === 'wrefresh') { const st = tmp.w || (tmp.w = {}); st.err = ''; st.msg = ''; render(); walletBalance(); return; }
   if (act === 'depok') { addTx({ dir: 'in', kind: 'pix', label: 'Depósito por PIX', amount: tmp.dep.amount, cat: 'Entradas' }); tmp.dep.done = true; render(); return; }
   if (act === 'sndedit') { tmp.snd.confirm = false; render(); const fEl = $('#sa'); if (fEl) fEl.value = fmtCents(tmp.snd.amount); return; }
@@ -249,6 +263,13 @@ document.addEventListener('change', (e) => {
     }).catch(fallback);
   }
 });
+
+// Reconhece depósitos sozinho: com a tela da carteira aberta, confere os saldos a cada 15 s.
+let wTick = 0;
+setInterval(() => {
+  if (current() !== 'carteira' || !S.wallet || !tmp.w || tmp.w.busy || document.hidden) { wTick = 0; return; }
+  if (++wTick >= 15) { wTick = 0; walletBalance(true); }
+}, 1000);
 
 setInterval(() => {
   if (current() === 'sacar' && tmp.wd && tmp.wd.quote && !tmp.wd.done) {

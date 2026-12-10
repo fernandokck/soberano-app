@@ -19,6 +19,9 @@ Cada usuário pode criar uma **smart account** na Stellar, controlada por uma **
 | Configuração pública da rede | `api/config.mjs` |
 | Relayer (paga as taxas da rede) | `api/relay.mjs` |
 | Depósito PIX simulado (só testnet) | `api/faucet.mjs` |
+| Conversão XLM/USDC/EURC → BRZ (só testnet) | `api/convert.mjs` + `convert()` em `src/wallet/index.js` |
+
+Depósitos em XLM, USDC ou EURC são reconhecidos sozinhos (a tela da carteira confere os saldos a cada 15 s) e aparecem somados em reais. O botão **Converter** pede a passkey, envia o token para o tesouro e `/api/convert` confere a transação na rede antes de creditar o BRZ equivalente (cotação CoinGecko). Cada envio só pode ser convertido uma vez.
 
 Fluxo: cadastro + KYC → criar passkey → deploy da smart account (taxa paga pelo relayer) → depósitos e envios em BRZ assinados com a passkey.
 

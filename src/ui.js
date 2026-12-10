@@ -852,9 +852,9 @@ routes.carteira = () => {
   const st = tmp.w || (tmp.w = {});
   const busy = st.busy;
   const isTest = !st.cfg || st.cfg.network === 'testnet';
-  const net = isTest ? '<span class="' + BADGE_GOLD + '">' + I('science', 'text-label-lg') + 'Testnet</span>' : '<span class="' + BADGE_OK + '">' + I('public', 'text-label-lg') + 'Rede principal</span>';
+  const net = isTest ? '<span class="' + BADGE_GOLD + '">' + I('new_releases', 'text-label-lg') + 'Testnet</span>' : '<span class="' + BADGE_OK + '">' + I('verified', 'text-label-lg') + 'Rede principal</span>';
   const msg = (st.err ? '<p class="' + ERR + '" role="alert">' + esc(st.err) + '</p>' : '') + (st.msg ? '<p class="font-body text-body-sm text-light-tertiary" role="status">' + esc(st.msg) + '</p>' : '');
-  const explorer = (kind, id) => st.cfg ? '<a href="' + esc(st.cfg.explorer + '/' + kind + '/' + id) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary underline">' + I('open_in_new', 'text-body-md') + 'Ver no explorador</a>' : '';
+  const explorer = (kind, id) => st.cfg ? '<a href="' + esc(st.cfg.explorer + '/' + kind + '/' + id) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary underline">' + I('ios_share', 'text-body-md') + 'Ver no explorador</a>' : '';
   const point = (icn, t, d) => '<div class="flex items-start gap-gutter-sm">' + I(icn, 'text-light-tertiary text-title-md shrink-0') + '<p><strong class="text-light-on-surface">' + t + '</strong> ' + d + '</p></div>';
 
   if (!w) {
@@ -878,19 +878,40 @@ routes.carteira = () => {
     );
   }
 
-  const bal = st.bal == null ? (st.loading ? 'Carregando…' : '—') : brl(st.bal);
   const code = st.cfg && st.cfg.token ? st.cfg.token.code : 'BRZ';
+  const others = (st.assets || []).filter((a) => a.amount > 0);
+  const total = st.bal == null ? null : st.bal + others.reduce((x, a) => x + a.cents, 0);
+  const bal = total == null ? (st.loading ? 'Carregando…' : '—') : brl(total);
+  const qty = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 7 });
+  const canConvert = !!(st.cfg && st.cfg.treasury);
+  const accepted = (st.cfg && st.cfg.assets || []).map((a) => a.code).join(', ');
   return top('Sua carteira', null, 'Autocustódia com passkey') + body(
     '<section class="relative overflow-hidden rounded-xl bg-brand-navy text-light-on-primary px-gutter-xl py-gutter-xl flex flex-col gap-gutter-md">' +
       '<span class="pointer-events-none absolute -right-16 -top-16 w-44 h-44 rounded-full border border-brand-gold-soft/25"></span>' +
-      '<div class="flex items-center justify-between gap-gutter-sm"><span class="font-label text-label-md text-light-on-primary-container/80">Saldo na carteira (' + esc(code) + ')</span>' + net + '</div>' +
+      '<div class="flex items-center justify-between gap-gutter-sm"><span class="font-label text-label-md text-light-on-primary-container/80">Saldo total em reais</span>' + net + '</div>' +
       '<strong class="font-headline text-display-lg-mobile ' + NUM + '">' + bal + '</strong>' +
+      (st.bal != null ? '<span class="font-body text-body-sm text-light-on-primary-container/80 ' + NUM + '">' + esc(code) + ': ' + brl(st.bal) + (others.length ? ' · a converter: ' + brl(total - st.bal) : '') + '</span>' : '') +
       '<div class="flex items-center justify-between gap-gutter-sm"><span class="font-mono text-mono-sm text-light-on-primary-container/80">' + esc(shortAddr(w.contractId)) + '</span>' +
         '<span class="flex gap-gutter-xs"><button type="button" data-copy="' + esc(w.contractId) + '" aria-label="Copiar endereço da carteira" class="' + ICB + 'bg-brand-navy-hover text-light-on-primary">' + I('content_copy', 'text-title-md') + '</button>' +
         '<button type="button" data-act="wrefresh" aria-label="Atualizar saldo" class="' + ICB + 'bg-brand-navy-hover text-light-on-primary"' + (busy ? ' disabled' : '') + '>' + I('refresh', 'text-title-md') + '</button></span></div>' +
     '</section>' +
     msg +
+    (others.length
+      ? '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Depósito recebido</h2><span class="' + BADGE_GOLD + '">' + I('notifications', 'text-label-lg') + 'Novo</span></div>' +
+        '<p class="' + SMALL + '">Converta para ' + esc(code) + ' e o valor passa a contar como reais na sua carteira. Você confirma com Face ID ou digital.' + (st.quoteEstimated ? ' Cotação de referência (a cotação ao vivo não respondeu).' : '') + '</p>' +
+        others.map((a) => '<div class="flex items-center justify-between gap-gutter-md py-gutter-sm border-t border-light-outline-variant">' +
+          '<div class="min-w-0"><strong class="block font-label text-label-lg ' + NUM + '">' + qty(a.amount) + ' ' + esc(a.code) + '</strong><span class="' + SMALL + ' ' + NUM + '">≈ ' + brl(a.cents) + '</span></div>' +
+          (canConvert ? '<button type="button" data-act="wconv" data-code="' + esc(a.code) + '" class="' + B_PRI + ' !px-gutter-lg"' + (busy ? ' disabled' : '') + '>' + I('currency_exchange', 'text-title-md') + (busy === 'conv-' + a.code ? 'Convertendo…' : 'Converter') + '</button>' : '<span class="' + SMALL + '">Conversão indisponível</span>') +
+        '</div>').join('') +
+      '</section>'
+      : '') +
     (st.last ? '<div class="' + CARD + ' p-gutter-lg flex items-center justify-between gap-gutter-sm"><span class="' + SMALL + '">Última transação confirmada</span>' + explorer('tx', st.last) + '</div>' : '') +
+    '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Receber</h2>' +
+      '<p class="' + SMALL + '">Envie ' + esc(accepted || 'tokens') + ' ' + (isTest ? 'de testnet ' : '') + 'para o endereço abaixo. O app reconhece o depósito sozinho e oferece a conversão para ' + esc(code) + '.</p>' +
+      '<p class="font-mono text-mono-sm text-light-on-surface-variant break-all bg-light-surface-container-low rounded-sm p-gutter-md">' + esc(w.contractId) + '</p>' +
+      '<button type="button" class="' + B_OUT + ' w-full" data-copy="' + esc(w.contractId) + '">' + I('content_copy', 'text-title-md') + 'Copiar endereço</button>' +
+      (isTest && st.cfg && st.cfg.nativeContract ? '<button type="button" data-act="wxlm" class="' + B_TON + ' w-full"' + (busy ? ' disabled' : '') + '>' + I('add_circle', 'text-title-md') + (busy === 'xlm' ? 'Pedindo XLM de teste…' : 'Receber XLM de teste (Friendbot)') + '</button>' : '') +
+    '</section>' +
     (st.cfg && st.cfg.testDeposits
       ? '<form data-form="wdep" class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Depósito PIX de teste</h2><span class="' + BADGE_GOLD + '">Simulado</span></div>' +
         '<p class="' + SMALL + '">Faz o papel do parceiro de PIX: envia ' + esc(code) + ' de teste para a sua carteira.</p>' +
@@ -914,16 +935,24 @@ function walletAfter() {
   loadWallet().then((W) => W.config().then((cfg) => {
     st.cfg = cfg;
     if (!S.wallet) { if (current() === 'carteira') render(); return; }
-    return walletBalance();
+    return walletBalance().then(() => W.retryPending(S.wallet.contractId)).then((n) => {
+      if (n) { st.msg = 'Uma conversão que tinha ficado pendente foi concluída.'; return walletBalance(); }
+    });
   })).catch((e) => { st.err = wErr(e); if (current() === 'carteira') render(); });
 }
-function walletBalance() {
+function walletBalance(silent) {
   const st = tmp.w || (tmp.w = {});
   if (!S.wallet) return Promise.resolve();
-  st.loading = true;
-  return loadWallet().then((W) => W.balanceCents(S.wallet.contractId)).then((c) => {
-    st.bal = c; st.loading = false; if (current() === 'carteira' && tmp.w === st) render();
-  }).catch((e) => { st.loading = false; st.err = wErr(e); if (current() === 'carteira' && tmp.w === st) render(); });
+  if (!silent) st.loading = true;
+  const mine = () => current() === 'carteira' && tmp.w === st;
+  return loadWallet().then((W) => W.balances(S.wallet.contractId)).then((b) => {
+    const sig = JSON.stringify([b.brz, b.assets.map((a) => a.units)]);
+    const changed = sig !== st.sig;
+    st.sig = sig; st.bal = b.brz; st.assets = b.assets; st.quoteEstimated = b.quoteEstimated; st.loading = false;
+    // Atualização automática: não redesenha se nada mudou ou se a pessoa está digitando.
+    const typing = ['wto', 'wsa', 'wda'].some((id) => { const el = $('#' + id); return el && (el.value || el === document.activeElement); });
+    if (mine() && (!silent || (changed && !typing))) render();
+  }).catch((e) => { st.loading = false; if (!silent) { st.err = wErr(e); if (mine()) render(); } });
 }
 
 routes.perfil = () => {
