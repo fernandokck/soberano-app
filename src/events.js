@@ -72,18 +72,20 @@ document.addEventListener('click', (e) => {
     }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); });
     return;
   }
+  if (act === 'wconvask') { const st = tmp.w || (tmp.w = {}); if (st.busy) return; st.confirm = a.dataset.code; st.err = ''; st.msg = ''; render(); return; }
+  if (act === 'wconvno') { const st = tmp.w || (tmp.w = {}); st.confirm = null; render(); return; }
   if (act === 'wconv' || act === 'wxlm') {
     const st = tmp.w || (tmp.w = {});
     if (!S.wallet || st.busy) return;
     const code = a.dataset.code;
     st.busy = act === 'wconv' ? 'conv-' + code : 'xlm'; st.err = ''; st.msg = ''; render();
     loadWallet().then((W) => (act === 'wconv' ? W.convert(S.wallet.contractId, code) : W.fundTestXlm())).then((r) => {
-      st.busy = null; st.last = r.hash;
+      st.busy = null; st.confirm = null; st.last = r.hash;
       st.msg = act === 'wconv'
         ? r.amount.toLocaleString('pt-BR', { maximumFractionDigits: 7 }) + ' ' + r.from + ' viraram ' + brl(r.cents) + ' em BRZ.'
         : 'XLM de teste recebido. Agora é só converter.';
       render(); walletBalance();
-    }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); walletBalance(true); });
+    }).catch((e2) => { st.busy = null; st.confirm = null; st.err = wErr(e2); render(); walletBalance(true); });
     return;
   }
   if (act === 'wrefresh') { const st = tmp.w || (tmp.w = {}); st.err = ''; st.msg = ''; render(); walletBalance(); return; }

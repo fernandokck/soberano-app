@@ -899,10 +899,28 @@ routes.carteira = () => {
     (others.length
       ? '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Depósito recebido</h2><span class="' + BADGE_GOLD + '">' + I('notifications', 'text-label-lg') + 'Novo</span></div>' +
         '<p class="' + SMALL + '">Converta para ' + esc(code) + ' e o valor passa a contar como reais na sua carteira. Você confirma com Face ID ou digital.' + (st.quoteEstimated ? ' Cotação de referência (a cotação ao vivo não respondeu).' : '') + '</p>' +
-        others.map((a) => '<div class="flex items-center justify-between gap-gutter-md py-gutter-sm border-t border-light-outline-variant">' +
-          '<div class="min-w-0"><strong class="block font-label text-label-lg ' + NUM + '">' + qty(a.amount) + ' ' + esc(a.code) + '</strong><span class="' + SMALL + ' ' + NUM + '">≈ ' + brl(a.cents) + '</span></div>' +
-          (canConvert ? '<button type="button" data-act="wconv" data-code="' + esc(a.code) + '" class="' + B_PRI + ' !px-gutter-lg"' + (busy ? ' disabled' : '') + '>' + I('currency_exchange', 'text-title-md') + (busy === 'conv-' + a.code ? 'Convertendo…' : 'Converter') + '</button>' : '<span class="' + SMALL + '">Conversão indisponível</span>') +
-        '</div>').join('') +
+        others.map((a) => {
+          const rowTop = '<div class="flex items-center justify-between gap-gutter-md"><div class="min-w-0"><strong class="block font-label text-label-lg ' + NUM + '">' + qty(a.amount) + ' ' + esc(a.code) + '</strong><span class="' + SMALL + ' ' + NUM + '">≈ ' + brl(a.cents) + '</span></div>';
+          if (st.confirm === a.code) {
+            // Etapa de aprovação: o usuário vê o que vai acontecer e aprova com a passkey.
+            return '<div class="flex flex-col gap-gutter-md py-gutter-md border-t border-light-outline-variant">' + rowTop + '</div>' +
+              '<div class="rounded-lg bg-light-surface-container-low p-gutter-lg flex flex-col gap-gutter-sm">' +
+                '<h3 class="font-headline text-title-md">Aprovar conversão</h3>' +
+                kv('Você envia', qty(a.amount) + ' ' + esc(a.code), NUM) +
+                kv('Você recebe', '≈ ' + brl(a.cents) + ' em ' + esc(code), NUM + ' text-light-tertiary') +
+                kv('Cotação', '1 ' + esc(a.code) + ' = ' + brl(Math.round((a.cents / a.amount) || 0)), NUM) +
+                kv('Taxa de rede', 'Paga pelo Soberano') +
+                '<p class="' + SMALL + '">O valor final usa a cotação do momento da confirmação.</p>' +
+              '</div>' +
+              btnRow('<button type="button" data-act="wconvno" class="' + B_OUT + '"' + (busy ? ' disabled' : '') + '>Cancelar</button>',
+                '<button type="button" data-act="wconv" data-code="' + esc(a.code) + '" class="' + B_PRI + '"' + (busy ? ' disabled' : '') + '>' + I('fingerprint', 'text-title-md') + (busy === 'conv-' + a.code ? 'Confirme…' : 'Aprovar') + '</button>') +
+            '</div>';
+          }
+          return '<div class="flex flex-col gap-gutter-sm py-gutter-md border-t border-light-outline-variant">' + rowTop +
+            '<button type="button" data-act="wconvask" data-code="' + esc(a.code) + '" class="' + B_PRI + ' !px-gutter-lg"' + (busy || !canConvert ? ' disabled' : '') + '>' + I('currency_exchange', 'text-title-md') + 'Converter</button></div>' +
+            (canConvert ? '' : '<p class="' + SMALL + '">A conversão ainda não está ativa neste ambiente (falta configurar o tesouro).</p>') +
+          '</div>';
+        }).join('') +
       '</section>'
       : '') +
     (st.last ? '<div class="' + CARD + ' p-gutter-lg flex items-center justify-between gap-gutter-sm"><span class="' + SMALL + '">Última transação confirmada</span>' + explorer('tx', st.last) + '</div>' : '') +
