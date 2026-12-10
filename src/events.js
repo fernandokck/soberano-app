@@ -61,7 +61,18 @@ document.addEventListener('click', (e) => {
   if (act === 'k0') { if (!$('#kt').checked) { err('kerr', 'Você precisa aceitar os termos para continuar.'); return; } S.kycData = Object.assign(S.kycData || {}, { terms: true }); save(); tmp.k = 1; render(); return; }
   if (act === 'kdemofile') { const fld = a.dataset.field; S.kycData = Object.assign(S.kycData || {}, { [fld]: fld === 'docName' ? 'documento-frente-verso.jpg' : 'selfie-verificacao.jpg' }); save(); render(); return; }
   if (act === 'knext') { tmp.k = (tmp.k || 0) + 1; render(); if (tmp.k === 4) setTimeout(() => { tmp.approved = true; if (current() === 'cadastro' || current() === 'verificacao') render(); }, 1800); return; }
-  if (act === 'kdone') { const kd = S.kycData; S = seed(S.user || { email: 'voce@email.com', handle: 'voce' }); S.kycData = kd; save(); navStack = []; tmp = {}; go('conta'); return; }
+  if (act === 'kdone') { const kd = S.kycData, wl = S.wallet; S = seed(S.user || { email: 'voce@email.com', handle: 'voce' }); S.kycData = kd; if (wl) S.wallet = wl; save(); navStack = []; tmp = wl ? {} : { w: { first: true } }; go(wl ? 'conta' : 'carteira'); return; }
+  if (act === 'wcreate') {
+    const st = tmp.w || (tmp.w = {});
+    st.busy = 'create'; st.err = ''; st.msg = ''; render();
+    loadWallet().then((W) => W.create('@' + ((S.user && S.user.handle) || 'soberano'))).then((r) => {
+      S.wallet = { contractId: r.contractId, credentialId: r.credentialId, at: iso(today()) }; save();
+      st.busy = null; st.first = false; st.msg = 'Carteira criada! Só você controla esse dinheiro.'; st.bal = 0;
+      render(); walletBalance();
+    }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); });
+    return;
+  }
+  if (act === 'wrefresh') { const st = tmp.w || (tmp.w = {}); st.err = ''; st.msg = ''; render(); walletBalance(); return; }
   if (act === 'depok') { addTx({ dir: 'in', kind: 'pix', label: 'Depósito por PIX', amount: tmp.dep.amount, cat: 'Entradas' }); tmp.dep.done = true; render(); return; }
   if (act === 'sndedit') { tmp.snd.confirm = false; render(); const fEl = $('#sa'); if (fEl) fEl.value = fmtCents(tmp.snd.amount); return; }
   if (act === 'sndok') {
@@ -101,7 +112,7 @@ document.addEventListener('click', (e) => {
   if (act === 'ccopy') { copy(S.card.pan.replace(/ /g, '')); return; }
   if (act === 'clock') { S.card.locked = !S.card.locked; save(); toast(S.card.locked ? 'Cartão bloqueado' : 'Cartão desbloqueado'); render(); return; }
   if (act === 'logout') { S.logged = false; save(); navStack = []; tmp = {}; go('inicio'); return; }
-  if (act === 'reset') { const u = S.user, k = S.kycData; S = seed(u); S.kycData = k; save(); toast('Dados de exemplo restaurados'); render(); return; }
+  if (act === 'reset') { const u = S.user, k = S.kycData, wl = S.wallet; S = seed(u); S.kycData = k; if (wl) S.wallet = wl; save(); toast('Dados de exemplo restaurados'); render(); return; }
 });
 
 document.addEventListener('submit', (e) => {
@@ -187,6 +198,24 @@ document.addEventListener('submit', (e) => {
     tmp.gopen = false; save(); toast('Meta criada'); render();
   }
   if (k === 'ask') { const q = val('aq'); if (q) ask(q); }
+  if (k === 'wdep' || k === 'wsend') {
+    const st = tmp.w || (tmp.w = {});
+    if (!S.wallet || st.busy) return;
+    const send = k === 'wsend';
+    const v = parseMoney(val(send ? 'wsa' : 'wda'));
+    const to = send ? val('wto').toUpperCase() : '';
+    st.err = ''; st.msg = '';
+    if (v < 1) { st.err = 'Digite o valor.'; render(); return; }
+    if (send && !/^[GC][A-Z2-7]{55}$/.test(to)) { st.err = 'Confira o endereço: ele começa com G ou C e tem 56 caracteres.'; render(); return; }
+    if (send && to === S.wallet.contractId) { st.err = 'Esse é o endereço da sua própria carteira.'; render(); return; }
+    if (send && st.bal != null && v > st.bal) { st.err = 'Saldo insuficiente: ' + brl(st.bal) + ' na carteira.'; render(); return; }
+    st.busy = send ? 'send' : 'dep'; render();
+    loadWallet().then((W) => (send ? W.transfer(to, v) : W.testDeposit(S.wallet.contractId, v))).then((r) => {
+      st.busy = null; st.last = r.hash;
+      st.msg = send ? brl(v) + ' enviados e confirmados na rede.' : brl(v) + ' chegaram na sua carteira.';
+      render(); walletBalance();
+    }).catch((e2) => { st.busy = null; st.err = wErr(e2); render(); });
+  }
 });
 
 document.addEventListener('input', (e) => {

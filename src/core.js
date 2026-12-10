@@ -92,4 +92,25 @@ function toast(msg) {
   clearTimeout(toastT);
   toastT = setTimeout(() => el.remove(), 2600);
 }
+// Carteira de autocustódia: dist/wallet.js só é baixado quando a tela da carteira abre.
+let walletP = null;
+function loadWallet() {
+  if (window.SoberanoWallet) return Promise.resolve(window.SoberanoWallet);
+  if (!walletP) {
+    walletP = new Promise((ok, no) => {
+      const s = document.createElement('script');
+      s.src = '/wallet.js';
+      s.onload = () => (window.SoberanoWallet ? ok(window.SoberanoWallet) : no(new Error('A carteira não carregou.')));
+      s.onerror = () => { walletP = null; s.remove(); no(new Error('Não foi possível carregar a carteira. Confira sua conexão.')); };
+      document.head.appendChild(s);
+    });
+  }
+  return walletP;
+}
+const wErr = (e) => {
+  const n = e && e.name, m = (e && e.message) || String(e || '');
+  if (n === 'NotAllowedError' || /not allowed|cancel|abort/i.test(m)) return 'A passkey foi cancelada. Tente de novo quando quiser.';
+  return m || 'Algo deu errado. Tente de novo.';
+};
+const shortAddr = (a) => (a ? a.slice(0, 6) + '…' + a.slice(-6) : '');
 const copy = (txt) => { try { navigator.clipboard.writeText(txt).then(() => toast('Copiado!'), () => toast('Selecione o texto para copiar')); } catch (e) { toast('Selecione o texto para copiar'); } };

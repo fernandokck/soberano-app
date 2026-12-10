@@ -45,3 +45,21 @@ const html = template
 
 fs.writeFileSync(path.join(distDir, 'index.html'), html, 'utf8');
 console.log(`Built dist/index.html (${css.length} bytes CSS, ${html.length} bytes HTML)`);
+
+// Empacota a carteira (smart account + passkey) em dist/wallet.js.
+// O app só baixa esse arquivo quando o usuário abre a tela da carteira.
+const esbuild = await import('esbuild');
+const walletOut = path.join(distDir, 'wallet.js');
+await esbuild.build({
+  entryPoints: [path.join(root, 'src', 'wallet', 'index.js')],
+  outfile: walletOut,
+  bundle: true,
+  format: 'iife',
+  platform: 'browser',
+  target: ['es2020', 'safari15'],
+  minify: true,
+  legalComments: 'none',
+  define: { global: 'globalThis', 'process.env.NODE_ENV': '"production"' },
+  logLevel: 'warning'
+});
+console.log(`Built dist/wallet.js (${fs.statSync(walletOut).size} bytes)`);

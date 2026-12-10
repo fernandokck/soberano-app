@@ -112,6 +112,7 @@ function render() {
   document.querySelectorAll('[data-scroll]').forEach((x) => { x.scrollTop = 0; });
   const f = document.querySelector('[data-autofocus]'); if (f && window.innerWidth > 700) f.focus();
   if (r === 'pagar' && tmp.cam) camAfter(); else camStop();
+  if (r === 'carteira') walletAfter();
   if (r === 'soberano') { const box = $('#chatbox'); if (box) box.scrollTop = box.scrollHeight; }
 }
 
@@ -123,7 +124,7 @@ const NAV = [
   ['soberano', 'forum', 'Soberano IA']
 ];
 function shell(r, html) {
-  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
+  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil', 'carteira'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
   const links = NAV.map(([k, i, l]) => {
     if (k === 'pagar') {
       return '<a href="#pagar" aria-label="Ativar câmera para pagar com QR Code" class="flex flex-col items-center justify-center gap-gutter-xs -mt-4">' +
@@ -512,7 +513,8 @@ routes.servicos = () => {
     ['sacar', 'north_east', 'Sacar por PIX', 'bg-light-surface-container text-light-on-surface'],
     ['cofre', 'savings', 'Cofre ' + pct(RATE), 'bg-light-tertiary-container text-light-on-tertiary-container'],
     ['cartao', 'credit_card', 'Cartão Virtual', 'bg-light-secondary-container text-light-on-secondary-container'],
-    ['soberano', 'forum', 'Soberano IA', 'bg-light-surface-container text-light-on-surface']
+    ['soberano', 'forum', 'Soberano IA', 'bg-light-surface-container text-light-on-surface'],
+    ['carteira', 'fingerprint', 'Carteira passkey', 'bg-brand-navy text-light-on-primary']
   ];
 
   const goalsHtml = S.goals.map((g) => {
@@ -843,6 +845,87 @@ routes.metas = () => tabTop('Metas', 'Separe dinheiro para seus objetivos') + bo
 );
 
 /* ---------- Perfil (com Voltar) ---------- */
+/* ---------- Carteira de autocustódia (smart account Stellar + passkey) ---------- */
+// tmp.w guarda o estado da tela: busy, cfg, bal (centavos), msg, err, last (hash da última transação)
+routes.carteira = () => {
+  const w = S.wallet;
+  const st = tmp.w || (tmp.w = {});
+  const busy = st.busy;
+  const isTest = !st.cfg || st.cfg.network === 'testnet';
+  const net = isTest ? '<span class="' + BADGE_GOLD + '">' + I('science', 'text-label-lg') + 'Testnet</span>' : '<span class="' + BADGE_OK + '">' + I('public', 'text-label-lg') + 'Rede principal</span>';
+  const msg = (st.err ? '<p class="' + ERR + '" role="alert">' + esc(st.err) + '</p>' : '') + (st.msg ? '<p class="font-body text-body-sm text-light-tertiary" role="status">' + esc(st.msg) + '</p>' : '');
+  const explorer = (kind, id) => st.cfg ? '<a href="' + esc(st.cfg.explorer + '/' + kind + '/' + id) + '" target="_blank" rel="noopener" class="inline-flex items-center gap-gutter-xs font-label text-label-md text-light-primary underline">' + I('open_in_new', 'text-body-md') + 'Ver no explorador</a>' : '';
+  const point = (icn, t, d) => '<div class="flex items-start gap-gutter-sm">' + I(icn, 'text-light-tertiary text-title-md shrink-0') + '<p><strong class="text-light-on-surface">' + t + '</strong> ' + d + '</p></div>';
+
+  if (!w) {
+    return (st.first ? top('Sua carteira', null, 'Último passo do cadastro') : top('Sua carteira', null, 'Autocustódia com passkey')) + body(
+      '<div class="flex items-center gap-gutter-md bg-light-surface-container rounded-xl p-gutter-lg border border-light-outline-variant">' +
+        '<img src="' + IMG.manto + '" alt="Mascote Soberano" class="w-20 h-20 rounded-lg object-contain bg-light-surface-container-lowest shrink-0">' +
+        '<div class="flex flex-col gap-gutter-xs"><h1 class="font-headline text-headline-md text-light-on-surface">Crie sua carteira</h1><p class="' + SMALL + '">Ela fica protegida pelo Face ID ou pela digital do seu celular.</p></div>' +
+      '</div>' +
+      '<div class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md">' +
+        '<div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Como funciona</h2>' + net + '</div>' +
+        '<div class="flex flex-col gap-gutter-sm font-body text-body-md text-light-on-surface-variant">' +
+          point('key', 'Só você controla:', 'a chave fica no seu aparelho. Nem o Soberano consegue mover seu dinheiro.') +
+          point('fingerprint', 'Sem frase-semente:', 'você confirma cada envio com Face ID ou digital.') +
+          point('payments', 'Sem taxa de rede:', 'o Soberano paga as taxas da blockchain para você.') +
+        '</div>' +
+      '</div>' +
+      msg +
+      '<button type="button" data-act="wcreate" class="' + B_PRI + ' w-full"' + (busy ? ' disabled' : '') + '>' + I('fingerprint', 'text-title-md') + (busy === 'create' ? 'Confirme no seu aparelho…' : 'Criar carteira com passkey') + '</button>' +
+      (st.first ? '<button type="button" data-go="conta" class="' + B_OUT + ' w-full">Fazer isso depois</button>' : '') +
+      '<p class="' + SMALL + ' text-center">' + (isTest ? 'Ambiente de teste da Stellar: nenhum dinheiro real é movimentado.' : 'Rede principal da Stellar.') + '</p>'
+    );
+  }
+
+  const bal = st.bal == null ? (st.loading ? 'Carregando…' : '—') : brl(st.bal);
+  const code = st.cfg && st.cfg.token ? st.cfg.token.code : 'BRZ';
+  return top('Sua carteira', null, 'Autocustódia com passkey') + body(
+    '<section class="relative overflow-hidden rounded-xl bg-brand-navy text-light-on-primary px-gutter-xl py-gutter-xl flex flex-col gap-gutter-md">' +
+      '<span class="pointer-events-none absolute -right-16 -top-16 w-44 h-44 rounded-full border border-brand-gold-soft/25"></span>' +
+      '<div class="flex items-center justify-between gap-gutter-sm"><span class="font-label text-label-md text-light-on-primary-container/80">Saldo na carteira (' + esc(code) + ')</span>' + net + '</div>' +
+      '<strong class="font-headline text-display-lg-mobile ' + NUM + '">' + bal + '</strong>' +
+      '<div class="flex items-center justify-between gap-gutter-sm"><span class="font-mono text-mono-sm text-light-on-primary-container/80">' + esc(shortAddr(w.contractId)) + '</span>' +
+        '<span class="flex gap-gutter-xs"><button type="button" data-copy="' + esc(w.contractId) + '" aria-label="Copiar endereço da carteira" class="' + ICB + 'bg-brand-navy-hover text-light-on-primary">' + I('content_copy', 'text-title-md') + '</button>' +
+        '<button type="button" data-act="wrefresh" aria-label="Atualizar saldo" class="' + ICB + 'bg-brand-navy-hover text-light-on-primary"' + (busy ? ' disabled' : '') + '>' + I('refresh', 'text-title-md') + '</button></span></div>' +
+    '</section>' +
+    msg +
+    (st.last ? '<div class="' + CARD + ' p-gutter-lg flex items-center justify-between gap-gutter-sm"><span class="' + SMALL + '">Última transação confirmada</span>' + explorer('tx', st.last) + '</div>' : '') +
+    (st.cfg && st.cfg.testDeposits
+      ? '<form data-form="wdep" class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Depósito PIX de teste</h2><span class="' + BADGE_GOLD + '">Simulado</span></div>' +
+        '<p class="' + SMALL + '">Faz o papel do parceiro de PIX: envia ' + esc(code) + ' de teste para a sua carteira.</p>' +
+        amountField('wda', 'Valor') + presets('wda', [5000, 10000, 50000]) +
+        '<button class="' + B_TON + ' w-full"' + (busy ? ' disabled' : '') + '>' + I('south_west', 'text-title-md') + (busy === 'dep' ? 'Depositando…' : 'Depositar na carteira') + '</button></form>'
+      : '') +
+    '<form data-form="wsend" class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Enviar da carteira</h2>' +
+      field('wto', 'Endereço de destino', 'required autocomplete="off" spellcheck="false" placeholder="G… ou C…"', 'Endereço Stellar de outra carteira.') +
+      amountField('wsa', 'Valor') +
+      '<button class="' + B_PRI + ' w-full"' + (busy ? ' disabled' : '') + '>' + I('fingerprint', 'text-title-md') + (busy === 'send' ? 'Confirme no seu aparelho…' : 'Assinar com passkey e enviar') + '</button></form>' +
+    '<div class="flex justify-center">' + explorer('contract', w.contractId) + '</div>' +
+    '<p class="' + SMALL + ' text-center">' + (isTest ? 'Testnet da Stellar: nenhum dinheiro real é movimentado. ' : '') + 'Este saldo fica na blockchain, separado do saldo de demonstração da conta.</p>'
+  );
+};
+
+// Depois de desenhar a tela da carteira, carrega a configuração e o saldo uma vez por visita.
+function walletAfter() {
+  const st = tmp.w || (tmp.w = {});
+  if (st.started) return;
+  st.started = true;
+  loadWallet().then((W) => W.config().then((cfg) => {
+    st.cfg = cfg;
+    if (!S.wallet) { if (current() === 'carteira') render(); return; }
+    return walletBalance();
+  })).catch((e) => { st.err = wErr(e); if (current() === 'carteira') render(); });
+}
+function walletBalance() {
+  const st = tmp.w || (tmp.w = {});
+  if (!S.wallet) return Promise.resolve();
+  st.loading = true;
+  return loadWallet().then((W) => W.balanceCents(S.wallet.contractId)).then((c) => {
+    st.bal = c; st.loading = false; if (current() === 'carteira' && tmp.w === st) render();
+  }).catch((e) => { st.loading = false; st.err = wErr(e); if (current() === 'carteira' && tmp.w === st) render(); });
+}
+
 routes.perfil = () => {
   const k = S.kycData || {};
   const row = (i, a, b) => '<div class="flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0">' + I(i, 'text-title-lg text-light-on-surface-variant') + '<span class="flex-1 font-body text-body-md">' + a + '</span>' + b + '</div>';
@@ -850,7 +933,7 @@ routes.perfil = () => {
     '<div class="relative overflow-hidden rounded-xl bg-brand-navy text-light-on-primary px-gutter-xl py-gutter-xl flex items-center gap-gutter-lg"><span class="pointer-events-none absolute -right-16 -top-16 w-44 h-44 rounded-full border border-brand-gold-soft/25"></span><span class="w-16 h-16 rounded-full bg-light-surface-container-lowest flex items-center justify-center overflow-hidden flex-none"><img src="' + IMG.logo + '" alt="" class="w-14 h-14 object-contain"></span><div class="min-w-0"><strong class="block font-headline text-headline-md truncate">' + esc(k.name || S.user.handle) + '</strong><span class="font-body text-body-md text-light-on-primary-container/80">@' + esc(S.user.handle) + '</span><span class="' + BADGE_OK + ' ml-gutter-sm">' + I('verified', 'text-label-lg', 1) + 'Verificada</span></div></div>' +
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Seus dados</h2>' + row('mail', 'E-mail', '<span class="' + SMALL + ' truncate max-w-[55%]">' + esc(S.user.email) + '</span>') + row('badge', 'CPF', '<span class="' + SMALL + '">' + esc(k.cpf || '—') + '</span>') + row('mobile', 'Celular', '<span class="' + SMALL + '">' + esc(k.phone || '—') + '</span>') + '</section>' +
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Chaves PIX para saque</h2>' + S.keys.map((x) => row('key', x.t, '<span class="' + SMALL + '">' + esc(x.v) + '</span>')).join('') + '</section>' +
-    '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Segurança</h2>' + row('fingerprint', 'Login por biometria (passkey)', '<span class="' + BADGE_GOLD + '">Em breve</span>') + row('chat', 'Soberano no WhatsApp', '<span class="' + BADGE_GOLD + '">Em breve</span>') + row('credit_card', 'Cartão virtual', '<span class="' + (S.card.locked ? BADGE_ERR : BADGE_OK) + '">' + (S.card.locked ? 'Bloqueado' : 'Ativo') + '</span>') + '</section>' +
+    '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Segurança</h2>' + row('fingerprint', 'Carteira com passkey', '<a href="#carteira" class="' + (S.wallet ? BADGE_OK : BADGE_GOLD) + '">' + (S.wallet ? 'Ativa' : 'Criar') + '</a>') + row('chat', 'Soberano no WhatsApp', '<span class="' + BADGE_GOLD + '">Em breve</span>') + row('credit_card', 'Cartão virtual', '<span class="' + (S.card.locked ? BADGE_ERR : BADGE_OK) + '">' + (S.card.locked ? 'Bloqueado' : 'Ativo') + '</span>') + '</section>' +
     btnRow('<button class="' + B_TON + '" data-act="reset">' + I('restart_alt', 'text-title-md') + 'Restaurar</button>', '<button class="' + B_OUT + '" data-act="logout">' + I('logout', 'text-title-md') + 'Sair</button>') +
     '<p class="' + SMALL + ' text-center">Ambiente de demonstração. Nenhum dinheiro real é movimentado.</p>'
   );
