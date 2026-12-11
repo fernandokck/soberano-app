@@ -124,7 +124,7 @@ const NAV = [
   ['soberano', 'forum', 'Soberano IA']
 ];
 function shell(r, html) {
-  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil', 'folha'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
+  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil', 'folha', 'convite'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
   const links = NAV.map(([k, i, l]) => {
     if (k === 'pagar') {
       return '<a href="#pagar" aria-label="Ativar câmera para pagar com QR Code" class="flex flex-col items-center justify-center gap-gutter-xs -mt-4">' +
@@ -256,6 +256,7 @@ routes.cadastro = () => {
     '<div class="w-full h-1.5 rounded-full bg-light-surface-container-high overflow-hidden" role="progressbar" aria-valuemin="1" aria-valuemax="5" aria-valuenow="' + stepNum + '">' +
       '<div class="w-full h-full bg-light-primary rounded-full origin-left transition-transform duration-step-slide ease-step-slide" style="transform:scaleX(' + (stepNum / 5).toFixed(2) + ')"></div>' +
     '</div>' +
+    (REF_BY ? '<span class="' + BADGE_GOLD + ' self-start">' + I('group_add', 'text-label-lg', 1) + 'Convite de @' + esc(REF_BY) + '</span>' : '') +
   '</header>';
 
   let b = '';
@@ -402,7 +403,7 @@ routes.cadastro = () => {
 };
 
 /* ---------- Início da Carteira (Stitch: in_cio_da_carteira) ---------- */
-const TXI = { payroll: 'badge', send: 'alternate_email', qr: 'qr_code_2', boleto: 'barcode', card: 'credit_card', fatura: 'receipt_long', goal: 'flag', charge: 'request_quote', withdraw: 'north_east', vault: 'savings' };
+const TXI = { ref: 'group_add', payroll: 'badge', send: 'alternate_email', qr: 'qr_code_2', boleto: 'barcode', card: 'credit_card', fatura: 'receipt_long', goal: 'flag', charge: 'request_quote', withdraw: 'north_east', vault: 'savings' };
 function txRow(t) {
   const icn = t.kind === 'pix' ? (t.dir === 'in' ? 'south_west' : 'north_east') : TXI[t.kind] || 'payments';
   const tone = t.dir === 'in' ? 'bg-light-tertiary-container text-light-on-tertiary-container' : t.viaCredit ? 'bg-light-secondary-container text-light-on-secondary-container' : 'bg-light-surface-container text-light-on-surface';
@@ -1019,11 +1020,111 @@ routes.perfil = () => {
   const row = (i, a, b) => '<div class="flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0">' + I(i, 'text-title-lg text-light-on-surface-variant') + '<span class="flex-1 font-body text-body-md">' + a + '</span>' + b + '</div>';
   return tabTop('Perfil', '@' + esc(S.user.handle)) + body(
     '<div class="relative overflow-hidden rounded-xl bg-brand-navy text-light-on-primary px-gutter-xl py-gutter-xl flex items-center gap-gutter-lg"><span class="pointer-events-none absolute -right-16 -top-16 w-44 h-44 rounded-full border border-brand-gold-soft/25"></span><span class="w-16 h-16 rounded-full bg-light-surface-container-lowest flex items-center justify-center overflow-hidden flex-none"><img src="' + IMG.logo + '" alt="" class="w-14 h-14 object-contain"></span><div class="min-w-0"><strong class="block font-headline text-headline-md truncate">' + esc(k.name || S.user.handle) + '</strong><span class="font-body text-body-md text-light-on-primary-container/80">@' + esc(S.user.handle) + '</span><span class="' + BADGE_OK + ' ml-gutter-sm">' + I('verified', 'text-label-lg', 1) + 'Verificada</span></div></div>' +
+    '<button type="button" data-go="convite" class="w-full text-left rounded-xl bg-brand-gold-tint border border-brand-gold/30 px-gutter-lg py-gutter-lg flex items-center gap-gutter-md active:scale-[.98] transition-transform duration-tap-feedback cursor-pointer"><span class="' + ICT + 'w-12 h-12 bg-brand-gold text-light-on-background">' + I('group_add', 'text-title-lg', 1) + '</span><span class="flex-1 min-w-0"><strong class="block font-headline text-title-md text-light-on-surface">Convide um amigo</strong><span class="block ' + SMALL + '">Ganhe 0,40% de cada transação de quem você indicar</span></span><span class="' + BADGE_GOLD + ' bg-brand-navy text-brand-gold-soft">Novo</span>' + I('chevron_right', 'text-title-lg text-light-on-surface-variant') + '</button>' +
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Seus dados</h2>' + row('mail', 'E-mail', '<span class="' + SMALL + ' truncate max-w-[55%]">' + esc(S.user.email) + '</span>') + row('badge', 'CPF', '<span class="' + SMALL + '">' + esc(k.cpf || '—') + '</span>') + row('mobile', 'Celular', '<span class="' + SMALL + '">' + esc(k.phone || '—') + '</span>') + '</section>' +
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Chaves PIX para saque</h2>' + S.keys.map((x) => row('key', x.t, '<span class="' + SMALL + '">' + esc(x.v) + '</span>')).join('') + '</section>' +
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Segurança</h2>' + row('fingerprint', 'Login por biometria (passkey)', '<span class="' + BADGE_GOLD + '">Em breve</span>') + row('chat', 'Soberano no WhatsApp', '<span class="' + BADGE_GOLD + '">Em breve</span>') + row('credit_card', 'Cartão virtual', '<span class="' + (S.card.locked ? BADGE_ERR : BADGE_OK) + '">' + (S.card.locked ? 'Bloqueado' : 'Ativo') + '</span>') + '</section>' +
     btnRow('<button class="' + B_TON + '" data-act="reset">' + I('restart_alt', 'text-title-md') + 'Restaurar</button>', '<button class="' + B_OUT + '" data-act="logout">' + I('logout', 'text-title-md') + 'Sair</button>') +
     '<p class="' + SMALL + ' text-center">Ambiente de demonstração. Nenhum dinheiro real é movimentado.</p>'
+  );
+};
+
+
+/* ---------- Convide um amigo (programa de indicação) ---------- */
+const REF_PCT = 0.004; // 0,40% de cada transação do indicado
+const REF_POOL = [['Marina Lopes', 'marina.lopes'], ['Thiago Ramos', 'thiago.ramos'], ['Ana Clara Dias', 'anaclara.dias'], ['Gustavo Nery', 'gustavo.nery'], ['Paula Rezende', 'paula.rezende'], ['Diego Martins', 'diego.martins']];
+function refState() {
+  if (!S.refs) {
+    S.refs = { paid: 0, list: [
+      { id: uid(), name: 'Lucas Prado', u: 'lucas.prado', st: 'active', at: daysAgo(19, 10, 12), vol: 1284000, via: 'WhatsApp' },
+      { id: uid(), name: 'Beatriz Almeida', u: 'bia.almeida', st: 'active', at: daysAgo(12, 18, 3), vol: 642500, via: 'Instagram' },
+      { id: uid(), name: 'Caio Mendes', u: 'caio.mendes', st: 'active', at: daysAgo(6, 9, 41), vol: 218000, via: 'Link copiado' },
+      { id: uid(), name: 'Rafaela Souza', u: 'rafa.souza', st: 'review', at: daysAgo(2, 20, 15), vol: 0, via: 'WhatsApp' },
+      { id: uid(), name: '', u: '', st: 'sent', at: daysAgo(1, 11, 30), vol: 0, via: 'Telegram' }
+    ] };
+    save();
+  }
+  return S.refs;
+}
+const refEarned = (R) => R.list.reduce((a, x) => a + Math.round(x.vol * REF_PCT), 0);
+const refAvail = (R) => Math.max(0, refEarned(R) - (R.paid || 0));
+const refLink = () => (/^https?:/.test(location.protocol) ? location.origin : 'https://soberano-app-five.vercel.app') + '/?ref=' + encodeURIComponent(S.user.handle);
+const refText = () => 'Abri minha conta no Soberano: PIX, cofre que rende todo dia útil e cartão virtual, sem precisar de um banco. Crie a sua pelo meu link:';
+const refMsg = () => refText() + ' ' + refLink();
+function refShareUrl(k) {
+  const L = encodeURIComponent(refLink()), M = encodeURIComponent(refMsg()), T = encodeURIComponent(refText());
+  return {
+    wa: 'https://wa.me/?text=' + M,
+    tg: 'https://t.me/share/url?url=' + L + '&text=' + T,
+    x: 'https://twitter.com/intent/tweet?text=' + M,
+    fb: 'https://www.facebook.com/sharer/sharer.php?u=' + L,
+    li: 'https://www.linkedin.com/sharing/share-offsite/?url=' + L,
+    mail: 'mailto:?subject=' + encodeURIComponent('Convite para o Soberano') + '&body=' + M
+  }[k] || '';
+}
+const REF_CH = [
+  ['wa', 'WhatsApp', I('chat', 'text-title-lg', 1), 'background:#25D366;color:#fff'],
+  ['ig', 'Instagram', I('photo_camera', 'text-title-lg', 1), 'background:linear-gradient(45deg,#F58529,#DD2A7B 55%,#8134AF);color:#fff'],
+  ['x', 'X', '<span class="font-headline text-title-lg leading-none">𝕏</span>', 'background:#111;color:#fff'],
+  ['fb', 'Facebook', '<span class="font-headline text-headline-md leading-none">f</span>', 'background:#1877F2;color:#fff'],
+  ['tg', 'Telegram', I('send', 'text-title-lg', 1), 'background:#229ED9;color:#fff'],
+  ['li', 'LinkedIn', '<span class="font-headline text-title-lg leading-none">in</span>', 'background:#0A66C2;color:#fff'],
+  ['mail', 'E-mail', I('mail', 'text-title-lg', 1), 'background:#17224F;color:#fff'],
+  ['more', 'Mais', I('ios_share', 'text-title-lg'), 'background:#EFE6D6;color:#17224F']
+];
+const REF_ST = { active: ['Conta ativa', BADGE_OK], review: ['Em análise', BADGE_GOLD], sent: ['Convite enviado', 'inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full font-label text-label-sm bg-light-surface-container text-light-on-surface-variant whitespace-nowrap'] };
+routes.convite = () => {
+  const R = refState(), earned = refEarned(R), av = refAvail(R);
+  const active = R.list.filter((x) => x.st === 'active');
+  const vol = active.reduce((a, x) => a + x.vol, 0);
+  const f = tmp.rf || 'all';
+  const items = R.list.slice().sort((a, z) => z.at.localeCompare(a.at)).filter((x) => f === 'all' || x.st === f);
+  const when = (s) => dayLabel(s) + ' · ' + hm(s);
+  const hist = items.map((x) => {
+    const st = REF_ST[x.st];
+    const av0 = x.st === 'sent'
+      ? '<span class="' + ICT + 'bg-light-surface-container text-light-on-surface-variant">' + I('outgoing_mail') + '</span>'
+      : '<span class="' + ICT + 'bg-brand-gold-tint text-light-on-surface font-label text-label-md">' + esc(initials(x.name)) + '</span>';
+    const title = x.st === 'sent' ? 'Convite pelo ' + esc(x.via) : esc(x.name);
+    const sub = (x.st === 'sent' ? '' : '@' + esc(x.u) + ' · ') + when(x.at) + (x.st === 'sent' ? '' : ' · via ' + esc(x.via));
+    const right = x.st === 'active'
+      ? '<strong class="block font-headline text-title-md text-light-tertiary ' + NUM + '">+ ' + brl(Math.round(x.vol * REF_PCT)) + '</strong><span class="' + SMALL + ' ' + NUM + '">de ' + brl(x.vol) + '</span>'
+      : '<span class="' + SMALL + '">' + (x.st === 'review' ? 'Aguardando verificação' : 'Aguardando cadastro') + '</span>';
+    return '<div class="flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0">' + av0 +
+      '<span class="flex-1 min-w-0"><strong class="block font-label text-label-lg truncate">' + title + '</strong><span class="block ' + SMALL + ' truncate">' + sub + '</span><span class="' + st[1] + ' mt-gutter-xs">' + st[0] + '</span></span>' +
+      '<span class="text-right flex-none">' + right + '</span></div>';
+  }).join('');
+  const stat = (l, v, cls) => '<div class="rounded-lg bg-light-surface-container-low px-gutter-md py-gutter-md"><span class="block ' + SMALL + '">' + l + '</span><strong class="block font-headline text-title-lg ' + NUM + ' ' + (cls || '') + '">' + v + '</strong></div>';
+  const shareBtns = REF_CH.map(([k, l, ic, st]) => {
+    const href = refShareUrl(k);
+    const inner = '<span class="w-12 h-12 rounded-full flex items-center justify-center shadow-sm" style="' + st + '">' + ic + '</span><span class="font-label text-label-sm text-light-on-surface">' + l + '</span>';
+    const cls = 'flex flex-col items-center gap-gutter-xs py-gutter-xs active:scale-95 transition-transform duration-tap-feedback cursor-pointer';
+    return href
+      ? '<a href="' + href + '" target="_blank" rel="noopener" data-refshare="' + k + '" class="' + cls + '" aria-label="Compartilhar no ' + l + '">' + inner + '</a>'
+      : '<button type="button" data-refshare="' + k + '" class="' + cls + '" aria-label="' + (k === 'ig' ? 'Copiar convite para o Instagram' : 'Mais opções de compartilhamento') + '">' + inner + '</button>';
+  }).join('');
+  return top('Convide um amigo', null, 'Programa de indicação Soberano') + body(
+    '<section class="relative overflow-hidden rounded-xl bg-brand-navy text-light-on-primary px-gutter-xl pt-gutter-xl pb-gutter-xl">' +
+      '<span class="pointer-events-none absolute -right-20 -top-20 w-56 h-56 rounded-full border border-brand-gold-soft/25"></span><span class="pointer-events-none absolute -right-8 -top-8 w-32 h-32 rounded-full border border-brand-gold-soft/20"></span>' +
+      '<img src="' + IMG.acenando + '" alt="" class="absolute right-1 bottom-0 h-[150px] w-auto drop-shadow-2xl anim-float">' +
+      '<div class="relative pr-[38%]"><span class="font-label text-label-sm uppercase tracking-[0.18em] text-brand-gold-soft">Indique e ganhe</span>' +
+      '<h2 class="font-headline text-headline-md mt-gutter-sm leading-tight">Ganhe <span class="text-brand-gold-soft">0,40%</span> de toda transação dos seus amigos</h2>' +
+      '<p class="font-body text-body-md text-light-on-primary/80 mt-gutter-sm">Cada pessoa que abrir a conta pelo seu link gera para você 0,40% do valor de cada transação que ela fizer no Soberano.</p></div></section>' +
+    '<section class="' + CARD + ' p-gutter-lg flex flex-col gap-gutter-md" aria-label="Seu link de convite"><div><h2 class="' + H2 + '">Seu link de convite</h2><p class="' + SMALL + '">Compartilhe com amigos, clientes e nas suas redes.</p></div>' +
+      '<div class="flex items-center gap-gutter-sm rounded-lg border border-light-outline-variant bg-light-surface-container-low pl-gutter-lg pr-gutter-xs py-gutter-xs"><span class="text-light-on-surface-variant">' + I('link', 'text-title-md') + '</span>' +
+      '<input id="reflink" readonly value="' + esc(refLink()) + '" aria-label="Seu link de convite" class="flex-1 min-w-0 border-0 bg-transparent px-0 py-gutter-sm font-mono text-mono-sm text-light-on-surface focus:ring-0 truncate" onclick="this.select()">' +
+      '<button type="button" data-act="refcopy" class="' + BTN + 'bg-light-primary text-light-on-primary !min-h-[40px] !px-gutter-lg">' + I('content_copy', 'text-title-md') + 'Copiar</button></div>' +
+      '<div class="flex items-center justify-between gap-gutter-sm"><span class="' + SMALL + '">Seu código: <strong class="font-mono text-mono-sm text-light-on-surface">' + esc(S.user.handle.toUpperCase()) + '</strong></span><button type="button" class="font-label text-label-md text-light-primary py-gutter-xs cursor-pointer" data-copy="' + esc(refMsg()) + '">Copiar mensagem</button></div>' +
+      '<div><p class="' + LBL + ' mb-gutter-sm">Compartilhar nas redes</p><div class="grid grid-cols-4 gap-y-gutter-md">' + shareBtns + '</div></div></section>' +
+    '<section class="grid grid-cols-3 gap-gutter-sm" aria-label="Resumo das indicações">' + stat('Convites', R.list.length) + stat('Contas ativas', active.length) + stat('Você ganhou', brl(earned), 'text-light-tertiary') + '</section>' +
+    '<section class="' + CARD + ' p-gutter-lg flex items-center gap-gutter-md"><span class="' + ICT + 'bg-light-tertiary-container text-light-on-tertiary-container">' + I('savings', 'text-title-lg', 1) + '</span><span class="flex-1 min-w-0"><span class="block ' + SMALL + '">Disponível para resgatar</span><strong class="block font-headline text-title-lg ' + NUM + '">' + brl(av) + '</strong><span class="block ' + SMALL + '">Seus indicados já movimentaram ' + brl(vol) + '</span></span><button type="button" data-act="refpay" class="' + B_PRI + ' !px-gutter-lg"' + (av ? '' : ' disabled') + '>Resgatar</button></section>' +
+    '<section class="' + CARD + ' p-gutter-lg"><h2 class="' + H2 + ' mb-gutter-sm">Como funciona</h2>' +
+      [['share', 'Compartilhe seu link', 'Envie pelo WhatsApp, Instagram ou qualquer rede.'], ['person_add', 'Seu amigo abre a conta', 'O cadastro é feito pelo seu link e passa pela verificação.'], ['payments', 'Você ganha 0,40%', 'De cada transação que ele fizer: PIX, QR Code, cartão, boletos e invoices.']].map(([ic, a, b], i) =>
+        '<div class="flex items-start gap-gutter-md py-gutter-sm"><span class="' + ICT + 'bg-brand-gold-tint text-light-on-surface relative">' + I(ic, 'text-title-md') + '<span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-brand-navy text-light-on-primary font-label text-[11px] flex items-center justify-center">' + (i + 1) + '</span></span><span><strong class="block font-label text-label-lg">' + a + '</strong><span class="' + SMALL + '">' + b + '</span></span></div>').join('') + '</section>' +
+    '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><div class="flex items-center justify-between gap-gutter-sm mb-gutter-md"><h2 class="' + H2 + '">Histórico de convites</h2><button type="button" data-act="refsim" class="font-label text-label-md text-light-primary py-gutter-xs cursor-pointer">Simular indicação</button></div>' +
+      '<div class="flex gap-gutter-xs overflow-x-auto pb-gutter-xs -mx-gutter-xs px-gutter-xs">' + [['all', 'Todos'], ['active', 'Ativos'], ['review', 'Em análise'], ['sent', 'Enviados']].map(([k, l]) => '<button type="button" class="' + CHIP + '" data-rf="' + k + '" aria-pressed="' + (f === k) + '">' + l + '</button>').join('') + '</div>' +
+      (hist || '<p class="' + MUT + ' py-gutter-lg">Nada por aqui ainda.</p>') + '</section>' +
+    '<p class="' + SMALL + ' text-center">O ganho de 0,40% é calculado sobre o valor de cada transação feita pelas contas indicadas por você. Ambiente de demonstração: nenhum dinheiro real é movimentado.</p>'
   );
 };
 
@@ -1033,7 +1134,7 @@ function openTx(id) {
   const bg = document.createElement('div'); bg.className = 'modal-bg fixed inset-0 z-40 bg-brand-navy/50 flex items-end justify-center';
   bg.innerHTML = '<div class="modal sheet w-full max-w-md bg-light-surface text-light-on-surface rounded-t-xl px-page-margin pt-section pb-[calc(24px+env(safe-area-inset-bottom))] flex flex-col gap-gutter-lg shadow-lg max-h-[88vh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Comprovante"><div class="flex items-center justify-between"><h2 class="font-headline text-headline-md">Comprovante</h2><button data-close aria-label="Fechar" class="' + ICB + 'bg-light-surface-container">' + I('close') + '</button></div>' +
     '<div class="text-center"><span class="' + BADGE_OK + '">' + I('check_circle', 'text-label-lg', 1) + 'Concluído</span><p class="font-headline text-headline-lg mt-gutter-sm ' + NUM + (t.dir === 'in' ? ' text-light-tertiary' : '') + '">' + (t.dir === 'in' ? '+ ' : '− ') + brl(t.amount) + '</p></div><div class="' + CARD + ' px-gutter-lg shadow-none">' +
-    [['Descrição', esc(t.label)], ['Data', new Date(t.at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })], ['Categoria', esc(t.cat || '—')], ['Forma', { payroll: 'Folha de pagamento (PIX)', pix: 'PIX', send: '@usuário', qr: 'QR Code', boleto: 'Boleto', card: 'Cartão de crédito virtual', fatura: 'Pagamento de fatura', goal: 'Meta', charge: 'Cobrança QR', withdraw: 'Saque PIX', vault: 'Cofre' }[t.kind] || '—'], ['Mensagem', esc(t.note || '—')], ['Código', '<span class="font-mono text-mono-sm">' + t.id.toUpperCase() + '</span>']].map(([a, b]) => kv(a, b)).join('') +
+    [['Descrição', esc(t.label)], ['Data', new Date(t.at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })], ['Categoria', esc(t.cat || '—')], ['Forma', { ref: 'Programa de indicação', payroll: 'Folha de pagamento (PIX)', pix: 'PIX', send: '@usuário', qr: 'QR Code', boleto: 'Boleto', card: 'Cartão de crédito virtual', fatura: 'Pagamento de fatura', goal: 'Meta', charge: 'Cobrança QR', withdraw: 'Saque PIX', vault: 'Cofre' }[t.kind] || '—'], ['Mensagem', esc(t.note || '—')], ['Código', '<span class="font-mono text-mono-sm">' + t.id.toUpperCase() + '</span>']].map(([a, b]) => kv(a, b)).join('') +
     '</div><button class="' + B_TON + ' w-full" data-copy="Comprovante Soberano ' + t.id.toUpperCase() + ' · ' + esc(t.label) + ' · ' + brl(t.amount) + '">' + I('content_copy', 'text-title-md') + 'Copiar comprovante</button></div>';
   document.body.appendChild(bg); bg.querySelector('[data-close]').focus();
   const close = () => { bg.remove(); document.removeEventListener('keydown', esck); };

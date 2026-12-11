@@ -50,9 +50,32 @@ document.addEventListener('click', (e) => {
   const iop = e.target.closest('[data-invopen]'); if (iop) { tmp.inv = S.boletos.find((x) => x.id === iop.dataset.invopen) || null; render(); return; }
   const ei = e.target.closest('[data-empinc]'); if (ei) { const em = (S.employees || []).find((x) => x.id === ei.dataset.empinc); if (em) { em.active = ei.checked; save(); render(); } return; }
   const ee = e.target.closest('[data-empedit]'); if (ee) { tmp.fo = 'edit'; tmp.emp = ee.dataset.empedit; render(); return; }
+  const rfb = e.target.closest('[data-rf]'); if (rfb) { tmp.rf = rfb.dataset.rf; render(); return; }
+  const rsh = e.target.closest('[data-refshare]');
+  if (rsh) {
+    const k = rsh.dataset.refshare, names = { wa: 'WhatsApp', ig: 'Instagram', x: 'X', fb: 'Facebook', tg: 'Telegram', li: 'LinkedIn', mail: 'E-mail', more: 'compartilhamento' };
+    const log = () => { const R = refState(); R.list.push({ id: uid(), name: '', u: '', st: 'sent', at: iso(today()), vol: 0, via: names[k] }); save(); };
+    if (k === 'ig') { e.preventDefault(); copy(refMsg()); log(); toast('Convite copiado. Cole nos stories, no direct ou na bio do Instagram.'); setTimeout(render, 1200); return; }
+    if (k === 'more') {
+      e.preventDefault();
+      if (navigator.share) navigator.share({ title: 'Convite Soberano', text: refText(), url: refLink() }).then(() => { log(); render(); }).catch(() => {});
+      else { copy(refMsg()); log(); setTimeout(render, 1200); }
+      return;
+    }
+    log(); setTimeout(render, 400); return; // o link abre a rede social em outra aba
+  }
   const ak = e.target.closest('[data-ask]'); if (ak) { ask(ak.dataset.ask); return; }
   const a = e.target.closest('[data-act]'); if (!a) return; const act = a.dataset.act;
 
+  if (act === 'refcopy') { copy(refLink()); return; }
+  if (act === 'refpay') { const R = refState(), v = refAvail(R); if (!v) return; R.paid = (R.paid || 0) + v; addTx({ dir: 'in', kind: 'ref', label: 'Ganhos de indicação (0,40%)', amount: v, cat: 'Entradas' }); toast(brl(v) + ' resgatados para o seu saldo'); render(); return; }
+  if (act === 'refsim') {
+    const R = refState(); const used = new Set(R.list.map((x) => x.u));
+    const nx = REF_POOL.find(([, u]) => !used.has(u)) || REF_POOL[Math.floor(Math.random() * REF_POOL.length)];
+    const vol = (8 + Math.floor(Math.random() * 40)) * 10000 + Math.floor(Math.random() * 100) * 50;
+    R.list.push({ id: uid(), name: nx[0], u: nx[1] + (used.has(nx[1]) ? Math.floor(Math.random() * 90 + 10) : ''), st: 'active', at: iso(today()), vol, via: 'Link copiado' }); save();
+    tmp.rf = 'all'; toast(nx[0].split(' ')[0] + ' abriu a conta pelo seu link · + ' + brl(Math.round(vol * REF_PCT))); render(); return;
+  }
   if (act === 'pwvis') { tmp.le = val('le'); tmp.lp = $('#lp') ? $('#lp').value : ''; tmp.showPw = !tmp.showPw; render(); return; }
   if (act === 'forgot') { toast('No protótipo, use qualquer senha com 6+ caracteres ou entre pela conta demo.'); return; }
   if (act === 'iprint') { printInvoice(); return; }

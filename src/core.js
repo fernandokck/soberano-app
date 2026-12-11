@@ -66,6 +66,8 @@ function seed(user) {
   };
 }
 
+let REF_BY = '';
+try { REF_BY = (new URLSearchParams(location.search).get('ref') || '').replace(/[^a-z0-9_.]/gi, '').toLowerCase().slice(0, 20); } catch (e) {}
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || (S.vault && !S.vault.log)) S = { logged: false, user: null };
