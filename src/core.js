@@ -54,14 +54,14 @@ function seed(user) {
     ],
     charges: [], boletos: [],
     txs: [
-      { id: uid(), dir: 'in', kind: 'pix', label: 'Depósito por PIX', amount: 300000, at: daysAgo(6, 9, 12), cat: 'Entradas' },
-      { id: uid(), dir: 'out', kind: 'qr', label: 'Mercado Bom Preço', amount: 18790, at: daysAgo(4, 18, 40), cat: 'Alimentação' },
-      { id: uid(), dir: 'out', kind: 'card', label: 'Posto Avenida', amount: 15000, at: daysAgo(3, 8, 5), cat: 'Transporte', viaCredit: true },
-      { id: uid(), dir: 'out', kind: 'card', label: 'Livraria Central', amount: 35000, at: daysAgo(2, 15, 30), cat: 'Lazer', viaCredit: true },
-      { id: uid(), dir: 'in', kind: 'boleto', label: 'Boleto pago por Studio Arte', amount: 25000, at: daysAgo(1, 16, 22), cat: 'Entradas' },
-      { id: uid(), dir: 'out', kind: 'qr', label: 'Padaria do Bairro', amount: 1800, at: daysAgo(1, 7, 50), cat: 'Alimentação' },
-      { id: uid(), dir: 'in', kind: 'pix', label: 'PIX de Lucas Prado', amount: 45000, at: daysAgo(0, 14, 2), cat: 'Entradas' },
-      { id: uid(), dir: 'out', kind: 'send', label: 'Para @bia.almeida', amount: 3250, at: daysAgo(0, 12, 40), cat: 'Pessoas', note: 'Almoço' }
+      { id: uid(), dir: 'in', kind: 'pix', label: 'Depósito por PIX', amount: 300000, at: daysAgo(7, 9, 12), cat: 'Entradas' },
+      { id: uid(), dir: 'out', kind: 'qr', label: 'Mercado Bom Preço', amount: 18790, at: daysAgo(5, 18, 40), cat: 'Alimentação' },
+      { id: uid(), dir: 'out', kind: 'card', label: 'Posto Avenida', amount: 15000, at: daysAgo(4, 8, 5), cat: 'Transporte', viaCredit: true },
+      { id: uid(), dir: 'out', kind: 'card', label: 'Livraria Central', amount: 35000, at: daysAgo(3, 15, 30), cat: 'Lazer', viaCredit: true },
+      { id: uid(), dir: 'in', kind: 'boleto', label: 'Boleto pago por Studio Arte', amount: 25000, at: daysAgo(2, 16, 22), cat: 'Entradas' },
+      { id: uid(), dir: 'out', kind: 'qr', label: 'Padaria do Bairro', amount: 1800, at: daysAgo(2, 7, 50), cat: 'Alimentação' },
+      { id: uid(), dir: 'in', kind: 'pix', label: 'PIX de Lucas Prado', amount: 45000, at: daysAgo(1, 14, 2), cat: 'Entradas' },
+      { id: uid(), dir: 'out', kind: 'send', label: 'Para @bia.almeida', amount: 3250, at: daysAgo(1, 12, 40), cat: 'Pessoas', note: 'Almoço' }
     ]
   };
 }
@@ -69,6 +69,15 @@ function seed(user) {
 let S = null;
 try { S = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { S = null; }
 if (!S || (S.vault && !S.vault.log)) S = { logged: false, user: null };
+// Histórico de exemplo nunca fica no futuro: o que tiver horário depois de agora
+// (versões antigas criavam itens "de hoje" com hora marcada) vai para o dia anterior,
+// assim as ações feitas no app sempre aparecem no topo do extrato.
+if (S && Array.isArray(S.txs)) {
+  const now = iso(today());
+  let fixed = false;
+  for (const t of S.txs) if (t.at > now) { const d = new Date(t.at); d.setDate(d.getDate() - 1); t.at = iso(d); fixed = true; }
+  if (fixed) { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+}
 let tmp = {};
 let hub = 'conta';
 let navStack = [];
