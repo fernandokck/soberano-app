@@ -195,6 +195,7 @@ document.addEventListener('submit', (e) => {
     if (val('iname').length < 2) return err('ierr', 'Informe o nome do cliente.');
     if (!/[A-Za-z0-9]/.test(num)) return err('ierr', 'Informe o número do invoice.');
     if (S.boletos.some((x) => x.number && x.number.toLowerCase() === num.toLowerCase())) return err('ierr', 'Já existe um invoice com esse número.');
+    if (val('itype').length < 2) return err('ierr', 'Digite o tipo de serviço.');
     if (!st0 || !en) return err('ierr', 'Informe o início e o fim do serviço.');
     if (en < st0) return err('ierr', 'A data final do serviço é antes da data de início.');
     if (amt < 500) return err('ierr', 'O valor mínimo é R$ 5,00.');

@@ -138,7 +138,7 @@ function shell(r, html) {
   }).join('');
   return '<div class="relative h-[100dvh] max-w-md mx-auto flex flex-col bg-light-surface overflow-hidden md:shadow-2xl">' +
     '<main class="view flex-1 min-h-0 flex flex-col">' + html + '</main>' +
-    (FULL ? '' : '<nav aria-label="Navegação principal" class="flex-none grid grid-cols-5 items-end bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-xs pt-gutter-sm pb-[calc(8px+env(safe-area-inset-bottom))]">' + links + '</nav>') + '</div>';
+    (FULL ? '' : '<nav aria-label="Navegação principal" class="relative z-20 flex-none grid grid-cols-5 items-end bg-light-surface-container-lowest border-t border-light-outline-variant px-gutter-xs pt-gutter-sm pb-[calc(8px+env(safe-area-inset-bottom))]">' + links + '</nav>') + '</div>';
 }
 
 const backBtn = (cls) => '<button type="button" data-back="1" aria-label="Voltar" class="' + ICB + (cls || 'bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low') + '">' + I('arrow_back') + '</button>';
@@ -776,7 +776,6 @@ routes.folha = () => {
 
 /* ---------- Boleto ---------- */
 /* Boleto no formato invoice: dados do serviço + boleto (linha digitável e código de barras) + PIX com QR Code. */
-const SERVICE_TYPES = ['Consultoria', 'Desenvolvimento de software', 'Design', 'Marketing e conteúdo', 'Manutenção e suporte', 'Aulas e treinamentos', 'Outro'];
 const dBR = (iso) => iso ? new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—';
 const issuerOf = () => isCompany()
   ? { name: S.company.fantasy || S.company.name, legal: S.company.name, doc: 'CNPJ ' + S.company.cnpj }
@@ -844,7 +843,6 @@ routes.boleto = () => {
   const f = tmp.invd || {};
   const nextNum = 'INV-' + d0.getFullYear() + '-' + String(S.boletos.filter((x) => x.number).length + 1).padStart(4, '0');
   const logo = S.brand && S.brand.logo;
-  const opt = SERVICE_TYPES.map((t) => '<option' + ((f.itype || SERVICE_TYPES[0]) === t ? ' selected' : '') + '>' + t + '</option>').join('');
   return top('Boleto e invoice', null, 'Cobre seus clientes com PIX e boleto') + body(
     '<form class="flex flex-col gap-gutter-lg" data-form="inv">' +
       '<section class="' + CARD + ' p-gutter-xl flex items-center gap-gutter-md">' +
@@ -860,7 +858,7 @@ routes.boleto = () => {
       '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Serviço</h2>' +
         field('inum', 'Número do invoice', 'required value="' + esc(f.inum || nextNum) + '"') +
         '<div class="grid grid-cols-2 gap-gutter-md">' + field('istart', 'Início do serviço', 'type="date" required value="' + esc(f.istart || ymd(first)) + '"') + field('iend', 'Fim do serviço', 'type="date" required value="' + esc(f.iend || ymd(d0)) + '"') + '</div>' +
-        '<div class="flex flex-col gap-gutter-xs"><label for="itype" class="' + LBL + '">Tipo de serviço</label><select id="itype" class="' + INP + '">' + opt + '</select></div>' +
+        field('itype', 'Tipo de serviço', 'required maxlength="60" autocomplete="off" placeholder="Ex.: Consultoria, Design, Desenvolvimento" value="' + esc(f.itype || '') + '"') +
         '<div class="flex flex-col gap-gutter-xs"><label for="idesc" class="' + LBL + '">Descrição do serviço</label><textarea id="idesc" rows="3" maxlength="400" class="' + INP + ' py-gutter-md" placeholder="O que foi entregue neste período">' + esc(f.idesc || '') + '</textarea></div>' +
         amountFieldVal('iamt', 'Valor do serviço', f.iamt) +
       '</section>' +
