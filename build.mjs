@@ -32,7 +32,9 @@ const fontCss =
 const css = fontCss + tailwindCss;
 
 const imgsJson = fs.readFileSync(path.join(root, 'assets', 'imgs.json'), 'utf8').trim();
-const jsRaw = ['core.js', 'ui.js', 'events.js']
+// Gerador de QR Code (MIT, Kazuhiko Arase) vem antes do app: define a função global qrcode().
+const qrLib = fs.readFileSync(path.join(root, 'node_modules', 'qrcode-generator', 'qrcode.js'), 'utf8');
+const jsRaw = qrLib + '\n' + ['core.js', 'finance.js', 'ui.js', 'events.js']
   .map((file) => fs.readFileSync(path.join(root, 'src', file), 'utf8'))
   .join('');
 // Use a replacer function to avoid special '$' pattern interpretation in replacement strings.

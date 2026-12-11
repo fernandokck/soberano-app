@@ -72,7 +72,8 @@ function goBack() {
     else if (tmp.snd.to) { tmp.snd = null; render(); return; }
   }
   if (r === 'cobrar' && tmp.chg) { tmp.chg = null; render(); return; }
-  if (r === 'boleto' && tmp.bol) { tmp.bol = null; render(); return; }
+  if (r === 'boleto' && (tmp.bol || tmp.inv)) { tmp.bol = null; tmp.inv = null; render(); return; }
+  if (r === 'folha' && tmp.fo && tmp.fo !== 'list') { tmp.fo = 'list'; tmp.emp = null; render(); return; }
   if (r === 'sacar' && tmp.wd) { tmp.wd = null; render(); return; }
   if (r === 'pagar' && tmp.pay) {
     if (!tmp.pay.done) { tmp.pay = null; tmp.cam = false; camStop(); render(); return; }
@@ -123,7 +124,7 @@ const NAV = [
   ['soberano', 'forum', 'Soberano IA']
 ];
 function shell(r, html) {
-  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
+  const on = (k) => k === r || (k === 'conta' && ['depositar', 'enviar', 'cobrar', 'boleto', 'sacar', 'cofre', 'servicos', 'metas', 'perfil', 'folha'].includes(r) && !['extrato', 'pagar', 'cartao', 'soberano'].includes(r));
   const links = NAV.map(([k, i, l]) => {
     if (k === 'pagar') {
       return '<a href="#pagar" aria-label="Ativar câmera para pagar com QR Code" class="flex flex-col items-center justify-center gap-gutter-xs -mt-4">' +
@@ -226,6 +227,7 @@ routes.inicio = () => {
             '<button type="submit" class="' + B_PRI + ' w-full">Entrar na conta' + I('arrow_forward', 'text-title-md') + '</button>' +
             '<button type="button" class="' + B_OUT + ' w-full" data-go="cadastro">Abrir minha conta</button>' +
             '<button type="button" class="' + B_TON + ' w-full" data-act="demo">Entrar com conta de demonstração</button>' +
+            '<button type="button" class="' + B_OUT + ' w-full" data-act="demopj">' + I('badge', 'text-title-md') + 'Demonstração de conta empresa</button>' +
           '</div>' +
         '</form>' +
       '</section>' +
@@ -281,13 +283,24 @@ routes.cadastro = () => {
   }
 
   if (st === 1) {
+    const isPj = (tmp.ktype || k.type || 'pf') === 'pj';
     b = '<section class="flex flex-col gap-gutter-lg step-active">' +
       '<div class="flex items-center gap-gutter-md bg-light-surface-container rounded-xl p-gutter-lg border border-light-outline-variant">' +
         '<img src="' + IMG.celular + '" alt="Mascote Soberano usando o celular" class="w-20 h-20 rounded-lg object-contain bg-light-surface-container-lowest shrink-0">' +
-        '<div class="flex flex-col gap-gutter-xs"><h1 class="font-headline text-headline-md text-light-on-surface">Seus dados pessoais</h1><p class="' + SMALL + '">Preencha os campos abaixo para criar sua conta Soberano.</p></div>' +
+        '<div class="flex flex-col gap-gutter-xs"><h1 class="font-headline text-headline-md text-light-on-surface">' + (isPj ? 'Dados da empresa' : 'Seus dados pessoais') + '</h1><p class="' + SMALL + '">' + (isPj ? 'Conta empresa libera a folha de pagamento dos funcionários.' : 'Preencha os campos abaixo para criar sua conta Soberano.') + '</p></div>' +
       '</div>' +
       '<form class="flex flex-col gap-gutter-md" data-form="k1">' +
+        '<div class="flex flex-col gap-gutter-xs"><span class="' + LBL + '">Tipo de conta</span><div class="grid grid-cols-2 gap-gutter-sm" role="radiogroup" aria-label="Tipo de conta">' +
+          '<button type="button" role="radio" aria-checked="' + !isPj + '" aria-pressed="' + !isPj + '" data-act="ktype" data-v="pf" class="' + CHIP + ' !min-h-[48px]">' + I('person', 'text-title-md') + 'Pessoa física</button>' +
+          '<button type="button" role="radio" aria-checked="' + isPj + '" aria-pressed="' + isPj + '" data-act="ktype" data-v="pj" class="' + CHIP + ' !min-h-[48px]">' + I('badge', 'text-title-md') + 'Empresa (CNPJ)</button>' +
+        '</div></div>' +
+        (isPj ? '<div class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Empresa</h2>' +
+          field('kr', 'Razão social', 'required placeholder="Ateliê Soberano Ltda" value="' + esc(k.company || '') + '"') +
+          field('kj', 'CNPJ', 'required inputmode="numeric" placeholder="00.000.000/0000-00" data-mask="cnpj" value="' + esc(k.cnpj || '') + '"') +
+          field('kf', 'Nome fantasia (opcional)', 'placeholder="Ateliê Soberano" value="' + esc(k.fantasy || '') + '"') +
+        '</div>' : '') +
         '<div class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md">' +
+          (isPj ? '<h2 class="' + H2 + '">Responsável pela conta</h2>' : '') +
           field('kn', 'Nome completo', 'required autocomplete="name" data-autofocus placeholder="Fernanda Silva Oliveira" value="' + esc(k.name || '') + '"') +
           '<div class="grid grid-cols-2 gap-gutter-md">' +
             field('kc', 'CPF', 'required inputmode="numeric" placeholder="000.000.000-00" data-mask="cpf" value="' + esc(k.cpf || '') + '"') +
@@ -389,7 +402,7 @@ routes.cadastro = () => {
 };
 
 /* ---------- Início da Carteira (Stitch: in_cio_da_carteira) ---------- */
-const TXI = { send: 'alternate_email', qr: 'qr_code_2', boleto: 'barcode', card: 'credit_card', fatura: 'receipt_long', goal: 'flag', charge: 'request_quote', withdraw: 'north_east', vault: 'savings' };
+const TXI = { payroll: 'badge', send: 'alternate_email', qr: 'qr_code_2', boleto: 'barcode', card: 'credit_card', fatura: 'receipt_long', goal: 'flag', charge: 'request_quote', withdraw: 'north_east', vault: 'savings' };
 function txRow(t) {
   const icn = t.kind === 'pix' ? (t.dir === 'in' ? 'south_west' : 'north_east') : TXI[t.kind] || 'payments';
   const tone = t.dir === 'in' ? 'bg-light-tertiary-container text-light-on-tertiary-container' : t.viaCredit ? 'bg-light-secondary-container text-light-on-secondary-container' : 'bg-light-surface-container text-light-on-surface';
@@ -406,15 +419,15 @@ const unread = () => notifs().filter((n) => !S.notifSeen || n.at > S.notifSeen).
 routes.conta = () => {
   const b = balance(), h = S.hide;
   const recent = S.txs.slice().sort((a, z) => z.at.localeCompare(a.at)).slice(0, 8);
-  const fullName = (S.kycData && S.kycData.name) ? S.kycData.name.split(' ')[0] : S.user.handle;
+  const fullName = isCompany() ? (S.company.fantasy || S.company.name) : (S.kycData && S.kycData.name) ? S.kycData.name.split(' ')[0] : S.user.handle;
   const u = unread();
   const quick = [
     ['depositar', 'south_west', 'Depositar', 'bg-light-tertiary-container text-light-on-tertiary-container'],
     ['enviar', 'send', 'Enviar', 'bg-light-primary text-light-on-primary'],
     ['servicos', 'apps', 'Serviços', 'bg-light-secondary-container text-light-on-secondary-container'],
     ['cobrar', 'qr_code_2', 'Cobrar', 'bg-brand-gold-soft text-light-on-surface'],
-    ['boleto', 'receipt_long', 'Boleto', 'bg-light-surface-container text-light-on-surface']
-  ];
+    ['boleto', 'receipt_long', 'Invoice', 'bg-light-surface-container text-light-on-surface']
+  ].concat(isCompany() ? [['folha', 'badge', 'Folha', 'bg-brand-navy text-light-on-primary']] : []);
 
   return '<header class="flex-none px-page-margin pt-section pb-gutter-md flex items-center justify-between gap-gutter-md">' +
     '<button type="button" data-go="perfil" class="flex items-center gap-gutter-md min-w-0 text-left cursor-pointer active:scale-95 transition-transform duration-tap-feedback">' +
@@ -441,7 +454,7 @@ routes.conta = () => {
       '</div>' +
     '</section>' +
 
-    '<section aria-label="Ações rápidas" class="grid grid-cols-5 gap-gutter-xs">' +
+    '<section aria-label="Ações rápidas" class="grid ' + (quick.length > 5 ? 'grid-cols-3' : 'grid-cols-5') + ' gap-gutter-xs">' +
       quick.map(([r, icn, lbl, tone]) =>
         '<a href="#' + r + '" class="' + CARD + ' rounded-lg py-gutter-md px-gutter-xs hover:bg-light-surface-container-low active:scale-95 transition-transform duration-tap-feedback flex flex-col items-center gap-gutter-xs text-center">' +
           '<span class="inline-flex items-center justify-center w-9 h-9 rounded-full ' + tone + '">' + I(icn, 'text-title-md') + '</span>' +
@@ -508,12 +521,12 @@ routes.servicos = () => {
     ['enviar', 'alternate_email', 'PIX e @usuário', 'bg-light-primary text-light-on-primary'],
     ['pagar', 'qr_code_scanner', 'Pagar com QR', 'bg-brand-navy text-light-on-primary'],
     ['cobrar', 'request_quote', 'Cobrar por QR', 'bg-brand-gold-soft text-light-on-surface'],
-    ['boleto', 'barcode', 'Gerar Boleto', 'bg-light-surface-container text-light-on-surface'],
+    ['boleto', 'barcode', 'Boleto e Invoice', 'bg-light-surface-container text-light-on-surface'],
     ['sacar', 'north_east', 'Sacar por PIX', 'bg-light-surface-container text-light-on-surface'],
     ['cofre', 'savings', 'Cofre ' + pct(RATE), 'bg-light-tertiary-container text-light-on-tertiary-container'],
     ['cartao', 'credit_card', 'Cartão Virtual', 'bg-light-secondary-container text-light-on-secondary-container'],
     ['soberano', 'forum', 'Soberano IA', 'bg-light-surface-container text-light-on-surface']
-  ];
+  ].concat(isCompany() ? [['folha', 'badge', 'Folha de pagamento', 'bg-brand-navy text-light-on-primary']] : []);
 
   const goalsHtml = S.goals.map((g) => {
     const p = Math.min(100, Math.round((g.saved / g.target) * 100));
@@ -691,14 +704,174 @@ routes.cobrar = () => {
     '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Suas cobranças</h2>' + (list || '<p class="' + MUT + ' py-gutter-lg">Nenhuma cobrança ainda.</p>') + '</section>');
 };
 
+/* ---------- Folha de pagamento (só conta empresa) ---------- */
+const amountFieldVal = (id, label, cents) => amountField(id, label).replace('placeholder="0,00"', 'placeholder="0,00"' + (cents ? ' value="' + fmtCents(cents) + '"' : ''));
+const initials = (n) => String(n || '?').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0].toUpperCase()).join('');
+routes.folha = () => {
+  if (!isCompany()) return top('Folha de pagamento') + body('<div class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md text-center items-center"><img src="' + IMG.cafe + '" alt="Mascote Soberano" class="w-24 h-24 object-contain"><h1 class="' + H2 + '">Disponível para contas empresa</h1><p class="' + MUT + '">A folha de pagamento é liberada quando a conta é aberta como empresa, com CNPJ.</p></div>');
+  const co = S.company;
+  const emps = S.employees || (S.employees = []);
+  const act = emps.filter((x) => x.active);
+  const total = act.reduce((a, x) => a + x.salary, 0);
+  const mode = tmp.fo || 'list';
+
+  if (mode === 'edit') {
+    const e = emps.find((x) => x.id === tmp.emp) || {};
+    return top(e.id ? 'Editar funcionário' : 'Novo funcionário', null, esc(co.fantasy || co.name)) + body(
+      '<form class="flex flex-col gap-gutter-lg" data-form="emp"><div class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md">' +
+        field('en', 'Nome completo', 'required data-autofocus placeholder="Nome do funcionário" value="' + esc(e.name || '') + '"') +
+        '<div class="grid grid-cols-2 gap-gutter-md">' + field('ec', 'CPF', 'required inputmode="numeric" data-mask="cpf" placeholder="000.000.000-00" value="' + esc(e.cpf || '') + '"') + field('er', 'Cargo', 'placeholder="Ex.: Vendedor" value="' + esc(e.role || '') + '"') + '</div>' +
+        field('ep', 'Chave PIX para receber o salário', 'required autocomplete="off" placeholder="E-mail, celular, CPF ou chave aleatória" value="' + esc(e.pix || '') + '"') +
+        amountFieldVal('es', 'Salário', e.salary) +
+      '</div>' + errBox('eerr') +
+      '<button class="' + B_PRI + ' w-full">' + I('check_circle', 'text-title-md') + (e.id ? 'Salvar alterações' : 'Adicionar funcionário') + '</button>' +
+      (e.id ? '<button type="button" data-act="fdel" class="' + B_OUT + ' w-full text-light-error">' + I('close', 'text-title-md') + 'Remover da folha</button>' : '') +
+      '</form>');
+  }
+
+  if (mode === 'confirm') {
+    const bal = balance(), short = total > bal;
+    return top('Confirmar pagamento', null, act.length + ' funcionário' + (act.length === 1 ? '' : 's')) + body(
+      '<div class="' + CARD + ' px-gutter-xl py-gutter-md">' +
+        act.map((x) => '<div class="flex items-center justify-between gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0"><div class="min-w-0"><strong class="block font-label text-label-lg truncate">' + esc(x.name) + '</strong><span class="' + SMALL + ' truncate block">PIX ' + esc(x.pix) + '</span></div><strong class="font-headline text-title-md ' + NUM + '">' + brl(x.salary) + '</strong></div>').join('') +
+      '</div>' +
+      '<div class="' + CARD + ' px-gutter-xl py-gutter-sm">' + kv('Total da folha', brl(total), NUM + ' font-headline text-title-lg') + kv('Saldo atual', brl(bal), NUM) + kv('Saldo depois', brl(bal - total), NUM + (short ? ' text-light-error' : '')) + kv('Tarifa', 'Grátis') + '</div>' +
+      (short ? '<p class="' + ERR + '" role="alert">Saldo insuficiente para pagar a folha. Faltam ' + brl(total - bal) + '. Deposite ou tire alguém desta folha.</p>' : '') +
+      btnRow('<button type="button" data-act="fcancel" class="' + B_OUT + '">Cancelar</button>', '<button type="button" data-act="fpay2" class="' + B_PRI + '"' + (short ? ' disabled' : '') + '>' + I('payments', 'text-title-md') + 'Pagar ' + brl0(total) + '</button>'));
+  }
+
+  if (mode === 'done' && tmp.fdone) {
+    const p = tmp.fdone;
+    return top('Folha paga') + body(
+      '<div class="' + CARD + ' p-gutter-xl flex flex-col items-center gap-gutter-md text-center"><img src="' + IMG.comemorando + '" alt="Mascote Soberano comemorando" class="w-24 h-24 object-contain pop"><span class="' + BADGE_OK + '">' + I('check_circle', 'text-label-lg') + 'Pagamento enviado</span><strong class="font-headline text-headline-lg ' + NUM + '">' + brl(p.total) + '</strong><p class="' + MUT + '">' + p.items.length + ' salário' + (p.items.length === 1 ? '' : 's') + ' enviado' + (p.items.length === 1 ? '' : 's') + ' por PIX em ' + new Date(p.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) + '</p></div>' +
+      '<div class="' + CARD + ' px-gutter-xl py-gutter-md">' + p.items.map((x) => kv(esc(x.name), brl(x.amount), NUM)).join('') + '</div>' +
+      '<button type="button" data-act="fcancel" class="' + B_PRI + ' w-full">Voltar para a folha</button>');
+  }
+
+  const days = Array.from({ length: 28 }, (_, i) => i + 1).map((d) => '<option value="' + d + '"' + (d === (co.payDay || 5) ? ' selected' : '') + '>Todo dia ' + d + '</option>').join('');
+  const rows = emps.map((x) => '<div class="flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0">' +
+      '<button type="button" data-empedit="' + x.id + '" class="flex flex-1 min-w-0 items-center gap-gutter-md text-left cursor-pointer" aria-label="Editar ' + esc(x.name) + '">' +
+        '<span class="' + ICT + 'bg-brand-gold-tint text-light-on-surface font-label text-label-md">' + esc(initials(x.name)) + '</span>' +
+        '<span class="min-w-0 flex-1"><strong class="block font-label text-label-lg truncate' + (x.active ? '' : ' text-light-on-surface-variant') + '">' + esc(x.name) + '</strong><span class="' + SMALL + ' block truncate">' + esc(x.role || 'Funcionário') + ' · ' + brl(x.salary) + '</span></span>' +
+      '</button>' +
+      '<label class="flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface-variant cursor-pointer"><input type="checkbox" data-empinc="' + x.id + '" class="rounded border-light-outline text-light-primary focus:ring-light-primary"' + (x.active ? ' checked' : '') + '>Pagar</label>' +
+    '</div>').join('');
+  const hist = (S.payrolls || []).slice().reverse().slice(0, 6).map((p) => kv(new Date(p.at).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) + ' · ' + p.items.length + ' pessoas', brl(p.total), NUM)).join('');
+
+  return top('Folha de pagamento', null, esc(co.fantasy || co.name)) + body(
+    '<section class="relative overflow-hidden rounded-xl vcard text-light-on-primary px-gutter-xl py-gutter-xl flex flex-col gap-gutter-md">' +
+      '<span class="pointer-events-none absolute -right-14 -top-14 w-40 h-40 rounded-full border border-brand-gold-soft/30"></span>' +
+      '<span class="pointer-events-none absolute right-10 -bottom-10 w-24 h-24 rounded-full bg-brand-gold/15"></span>' +
+      '<span class="font-label text-label-md text-light-on-primary-container/80">Total da folha deste mês</span>' +
+      '<strong class="font-headline text-display-lg-mobile ' + NUM + '">' + brl(total) + '</strong>' +
+      '<span class="font-body text-body-sm text-light-on-primary-container/80">' + act.length + ' de ' + emps.length + ' funcionário' + (emps.length === 1 ? '' : 's') + ' na folha · pagamento todo dia ' + (co.payDay || 5) + '</span>' +
+      '<button type="button" data-act="fpay1" class="' + B_GOLD + ' w-full"' + (act.length ? '' : ' disabled') + '>' + I('payments', 'text-title-md') + 'Pagar folha agora</button>' +
+    '</section>' +
+    '<section class="' + CARD + ' px-gutter-xl pt-gutter-lg pb-gutter-sm"><div class="flex items-center justify-between gap-gutter-sm"><h2 class="' + H2 + '">Funcionários</h2><button type="button" data-act="fnew" class="' + CHIP + '">' + I('person_add', 'text-title-md') + 'Adicionar</button></div>' +
+      (rows || '<p class="' + MUT + ' py-gutter-lg">Nenhum funcionário ainda. Adicione a equipe e o salário de cada um.</p>') + '</section>' +
+    '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-sm"><label for="fday" class="' + H2 + '">Dia do pagamento</label><select id="fday" class="' + INP + '">' + days + '</select><p class="' + SMALL + '">Lembraremos você nesse dia. O pagamento só sai quando você confirmar.</p></section>' +
+    '<section class="' + CARD + ' px-gutter-xl pt-gutter-lg pb-gutter-sm"><h2 class="' + H2 + '">Folhas pagas</h2>' + (hist || '<p class="' + MUT + ' py-gutter-lg">Nenhuma folha paga ainda.</p>') + '</section>'
+  );
+};
+
 /* ---------- Boleto ---------- */
+/* Boleto no formato invoice: dados do serviço + boleto (linha digitável e código de barras) + PIX com QR Code. */
+const SERVICE_TYPES = ['Consultoria', 'Desenvolvimento de software', 'Design', 'Marketing e conteúdo', 'Manutenção e suporte', 'Aulas e treinamentos', 'Outro'];
+const dBR = (iso) => iso ? new Date(iso.slice(0, 10) + 'T12:00').toLocaleDateString('pt-BR') : '—';
+const issuerOf = () => isCompany()
+  ? { name: S.company.fantasy || S.company.name, legal: S.company.name, doc: 'CNPJ ' + S.company.cnpj }
+  : { name: (S.kycData && S.kycData.name) || '@' + S.user.handle, legal: '', doc: S.kycData && S.kycData.cpf ? 'CPF ' + S.kycData.cpf : '' };
+
+function invoiceDoc(v) {
+  const logo = v.logo || (S.brand && S.brand.logo) || '';
+  const iss = v.issuer || issuerOf();
+  const shapes = '<span class="pointer-events-none absolute -right-10 -top-12 w-40 h-40 rounded-full border-2 border-brand-gold-soft/40"></span>' +
+    '<span class="pointer-events-none absolute right-28 -bottom-8 w-20 h-20 rounded-full bg-brand-gold/20"></span>' +
+    '<span class="pointer-events-none absolute -left-8 -bottom-10 w-28 h-28 rounded-full border border-brand-gold-soft/30"></span>' +
+    '<span class="pointer-events-none absolute left-0 bottom-0 h-1.5 w-full bg-gradient-to-r from-brand-gold via-brand-gold-soft to-brand-gold"></span>';
+  const row = (a, b) => '<div class="flex justify-between gap-gutter-md py-gutter-sm border-b border-dashed border-light-outline-variant last:border-b-0"><span class="text-light-on-surface-variant">' + a + '</span><span class="font-label text-label-lg text-right">' + b + '</span></div>';
+  return '<article id="invdoc" class="bg-light-surface-container-lowest rounded-xl overflow-hidden border border-light-outline-variant shadow-sm font-body text-body-sm text-light-on-surface">' +
+    '<header class="relative overflow-hidden vcard text-light-on-primary px-gutter-xl pt-gutter-xl pb-gutter-xl">' + shapes +
+      '<div class="relative flex items-start justify-between gap-gutter-md">' +
+        '<span class="w-16 h-16 rounded-lg bg-light-surface-container-lowest flex items-center justify-center overflow-hidden shadow-sm flex-none"><img src="' + (logo || IMG.logo) + '" alt="Logo" class="max-w-[56px] max-h-[56px] object-contain"></span>' +
+        '<div class="text-right"><p class="font-label text-label-sm tracking-[0.25em] text-brand-gold-soft">INVOICE · FATURA</p><p class="font-headline text-title-lg">' + esc(v.number || '—') + '</p><p class="text-light-on-primary-container/80">Emitido em ' + dBR(v.createdAt) + '</p></div>' +
+      '</div>' +
+      '<div class="relative mt-gutter-lg"><p class="font-headline text-headline-md">' + esc(iss.name) + '</p><p class="text-light-on-primary-container/80">' + esc([iss.legal && iss.legal !== iss.name ? iss.legal : '', iss.doc].filter(Boolean).join(' · ')) + '</p></div>' +
+    '</header>' +
+    '<div class="px-gutter-xl py-gutter-lg flex flex-col gap-gutter-lg">' +
+      '<div class="grid grid-cols-2 gap-gutter-md">' +
+        '<div><p class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Cliente</p><p class="font-label text-label-lg">' + esc(v.client || v.payer || '—') + '</p>' + (v.clientDoc || v.doc ? '<p class="text-light-on-surface-variant">' + esc(v.clientDoc || v.doc) + '</p>' : '') + '</div>' +
+        '<div class="text-right"><p class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Vencimento</p><p class="font-label text-label-lg">' + dBR(v.due) + '</p></div>' +
+      '</div>' +
+      '<div class="rounded-lg bg-light-surface-container-low px-gutter-lg py-gutter-sm">' +
+        row('Serviço', esc(v.serviceType || 'Serviço')) +
+        (v.start ? row('Período', dBR(v.start) + ' a ' + dBR(v.end)) : '') +
+        row('Valor do serviço', '<span class="' + NUM + '">' + brl(v.amount) + '</span>') +
+      '</div>' +
+      (v.desc ? '<div><p class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Descrição</p><p class="whitespace-pre-line">' + esc(v.desc) + '</p></div>' : '') +
+      '<div class="relative overflow-hidden rounded-lg bg-brand-gold-tint px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md"><span class="pointer-events-none absolute -right-6 -top-6 w-20 h-20 rounded-full bg-brand-gold/20"></span><span class="relative font-label text-label-lg">Total a pagar</span><strong class="relative font-headline text-headline-md ' + NUM + '">' + brl(v.amount) + '</strong></div>' +
+      (v.pix ? '<div class="flex items-center gap-gutter-lg rounded-lg border border-light-outline-variant p-gutter-md">' +
+        '<div class="flex-none rounded-md overflow-hidden border border-light-outline-variant">' + qrRealSvg(v.pix, 132, '#17224F') + '</div>' +
+        '<div class="min-w-0 flex flex-col gap-gutter-xs"><p class="font-headline text-title-md">Pague com PIX</p><p class="text-light-on-surface-variant">Abra o app do seu banco, escolha PIX e leia o QR Code. O valor de ' + brl(v.amount) + ' já vem preenchido.</p><p class="text-light-on-surface-variant">Chave: ' + esc(v.pixKey || '') + '</p></div>' +
+      '</div>' : '') +
+      (v.line ? '<div class="flex flex-col gap-gutter-xs"><p class="font-label text-label-sm text-light-on-surface-variant uppercase tracking-wider">Boleto · linha digitável</p><p class="font-mono text-mono-sm break-all">' + esc(v.line) + '</p>' + (v.barras ? itfSvg(v.barras, 'w-full h-14') : barcode(v.line.replace(/\D/g, ''))) + '</div>' : '') +
+    '</div>' +
+    '<footer class="relative overflow-hidden bg-brand-navy text-light-on-primary px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-md"><span class="pointer-events-none absolute -right-6 -bottom-8 w-20 h-20 rounded-full border border-brand-gold-soft/40"></span>' +
+      '<span class="relative flex items-center gap-gutter-sm"><img src="' + IMG.logo + '" alt="" class="w-7 h-7 rounded-full bg-light-surface-container-lowest object-contain"><span class="font-label text-label-md">Emitido com Soberano</span></span>' +
+      '<span class="relative text-light-on-primary-container/80 ' + NUM + '">' + esc(v.number || '') + '</span>' +
+    '</footer>' +
+  '</article>';
+}
+
 routes.boleto = () => {
-  const b = tmp.bol;
-  const list = S.boletos.slice().reverse().map((x) => '<div class="flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0"><span class="' + ICT + 'bg-light-tertiary-container text-light-tertiary">' + I('barcode') + '</span><span class="flex-1 min-w-0"><strong class="block font-label text-label-lg truncate">' + esc(x.payer) + '</strong><span class="' + SMALL + '">Vence ' + new Date(x.due + 'T12:00').toLocaleDateString('pt-BR') + ' · ' + (x.paid ? 'Pago' : 'Em aberto') + '</span></span><div class="text-right"><strong class="block font-headline text-title-md ' + NUM + '">' + brl(x.amount) + '</strong>' + (x.paid ? '' : '<button class="font-label text-label-md text-light-tertiary py-gutter-xs cursor-pointer" data-bolpay="' + x.id + '">Simular pagamento</button>') + '</div></div>').join('');
-  if (b) return top('Boleto gerado') + body('<div class="' + CARD + ' p-gutter-lg flex flex-col gap-gutter-md"><div class="flex justify-between gap-gutter-md"><strong class="font-label text-title-md">' + esc(b.payer) + '</strong><strong class="font-headline text-title-lg ' + NUM + '">' + brl(b.amount) + '</strong></div><span class="' + SMALL + '">Vencimento ' + new Date(b.due + 'T12:00').toLocaleDateString('pt-BR') + (b.desc ? ' · ' + esc(b.desc) : '') + '</span>' + barcode(b.line.replace(/\D/g, '')) + '<code class="font-mono text-mono-sm break-all">' + esc(b.line) + '</code></div><button class="' + B_TON + ' w-full" data-copy="' + esc(b.line) + '">' + I('content_copy', 'text-title-md') + 'Copiar linha digitável</button><p class="' + SMALL + '">Boleto ilustrativo. Tarifa por boleto a definir.</p>');
-  const d = new Date(); d.setDate(d.getDate() + 7); const z = (n) => String(n).padStart(2, '0'); const dv = d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
-  return top('Gerar boleto', null, 'Para receber de clientes') + body('<form class="flex flex-col gap-gutter-lg" data-form="bol">' + field('bp', 'Nome de quem vai pagar', 'required data-autofocus') + field('bd', 'CPF ou CNPJ', 'required inputmode="numeric"') + amountField('ba', 'Valor') + field('bv', 'Vencimento', 'type="date" required value="' + dv + '"') + field('bx', 'Descrição (opcional)', 'maxlength="60"') + errBox('berr') + '<button class="' + B_PRI + ' w-full">' + I('barcode', 'text-title-md') + 'Gerar boleto</button></form>' +
-    '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Boletos emitidos</h2>' + (list || '<p class="' + MUT + ' py-gutter-lg">Nenhum boleto ainda.</p>') + '</section>');
+  const v = tmp.inv || tmp.bol;
+  const list = S.boletos.slice().reverse().map((x) => '<button type="button" data-invopen="' + x.id + '" class="w-full text-left flex items-center gap-gutter-md py-gutter-md border-b border-light-outline-variant last:border-b-0 cursor-pointer"><span class="' + ICT + 'bg-light-tertiary-container text-light-tertiary">' + I(x.number ? 'receipt_long' : 'barcode') + '</span><span class="flex-1 min-w-0"><strong class="block font-label text-label-lg truncate">' + esc(x.client || x.payer) + '</strong><span class="' + SMALL + '">' + (x.number ? esc(x.number) + ' · ' : '') + 'Vence ' + dBR(x.due) + ' · ' + (x.paid ? 'Pago' : 'Em aberto') + '</span></span><strong class="font-headline text-title-md ' + NUM + '">' + brl(x.amount) + '</strong></button>').join('');
+  if (v) {
+    return top(v.number ? 'Invoice ' + esc(v.number) : 'Boleto gerado', null, v.paid ? 'Pago' : 'Em aberto') + body(
+      invoiceDoc(v) +
+      '<div class="grid grid-cols-2 gap-gutter-sm">' +
+        '<button type="button" data-act="iprint" class="' + B_PRI + '">' + I('ios_share', 'text-title-md') + 'Baixar PDF</button>' +
+        '<button type="button" data-act="ishare" class="' + B_TON + '">' + I('send', 'text-title-md') + 'Compartilhar</button>' +
+        (v.pix ? '<button type="button" class="' + B_OUT + '" data-copy="' + esc(v.pix) + '">' + I('qr_code_2', 'text-title-md') + 'Copiar PIX</button>' : '') +
+        '<button type="button" class="' + B_OUT + '" data-copy="' + esc(v.line) + '">' + I('barcode', 'text-title-md') + 'Copiar boleto</button>' +
+      '</div>' +
+      (v.paid ? '' : '<button type="button" class="' + B_OUT + ' w-full" data-bolpay="' + v.id + '">Simular pagamento recebido</button>') +
+      '<p class="' + SMALL + '">O QR Code PIX funciona em qualquer banco e cai na chave informada. A linha digitável segue o padrão FEBRABAN, mas o boleto só é aceito pelos bancos depois de registrado por um banco parceiro.</p>');
+  }
+  const d0 = new Date(); const z = (n) => String(n).padStart(2, '0'); const ymd = (d) => d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  const due = new Date(); due.setDate(due.getDate() + 7);
+  const first = new Date(d0.getFullYear(), d0.getMonth(), 1);
+  const f = tmp.invd || {};
+  const nextNum = 'INV-' + d0.getFullYear() + '-' + String(S.boletos.filter((x) => x.number).length + 1).padStart(4, '0');
+  const logo = S.brand && S.brand.logo;
+  const opt = SERVICE_TYPES.map((t) => '<option' + ((f.itype || SERVICE_TYPES[0]) === t ? ' selected' : '') + '>' + t + '</option>').join('');
+  return top('Boleto e invoice', null, 'Cobre seus clientes com PIX e boleto') + body(
+    '<form class="flex flex-col gap-gutter-lg" data-form="inv">' +
+      '<section class="' + CARD + ' p-gutter-xl flex items-center gap-gutter-md">' +
+        '<span class="w-16 h-16 rounded-lg border border-dashed border-light-outline flex items-center justify-center overflow-hidden flex-none bg-light-surface-container-low">' + (logo ? '<img src="' + logo + '" alt="Sua logo" class="max-w-[56px] max-h-[56px] object-contain">' : I('add_a_photo', 'text-headline-md text-light-on-surface-variant')) + '</span>' +
+        '<div class="flex-1 min-w-0"><p class="font-label text-label-lg">Logo no topo do invoice</p><p class="' + SMALL + '">PNG ou JPG. Fica salva para os próximos.</p></div>' +
+        '<label class="' + CHIP + '">' + (logo ? 'Trocar' : 'Enviar') + '<input id="ilogo" type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" class="sr-only"></label>' +
+        (logo ? '<button type="button" data-act="ilogodel" class="' + ICB + 'text-light-on-surface-variant" aria-label="Remover logo">' + I('close', 'text-title-md') + '</button>' : '') +
+      '</section>' +
+      '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Cliente</h2>' +
+        field('iname', 'Nome do cliente', 'required data-autofocus placeholder="Nome ou empresa" value="' + esc(f.iname || '') + '"') +
+        field('idoc', 'CPF ou CNPJ do cliente (opcional)', 'inputmode="numeric" placeholder="Só números" value="' + esc(f.idoc || '') + '"') +
+      '</section>' +
+      '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Serviço</h2>' +
+        field('inum', 'Número do invoice', 'required value="' + esc(f.inum || nextNum) + '"') +
+        '<div class="grid grid-cols-2 gap-gutter-md">' + field('istart', 'Início do serviço', 'type="date" required value="' + esc(f.istart || ymd(first)) + '"') + field('iend', 'Fim do serviço', 'type="date" required value="' + esc(f.iend || ymd(d0)) + '"') + '</div>' +
+        '<div class="flex flex-col gap-gutter-xs"><label for="itype" class="' + LBL + '">Tipo de serviço</label><select id="itype" class="' + INP + '">' + opt + '</select></div>' +
+        '<div class="flex flex-col gap-gutter-xs"><label for="idesc" class="' + LBL + '">Descrição do serviço</label><textarea id="idesc" rows="3" maxlength="400" class="' + INP + ' py-gutter-md" placeholder="O que foi entregue neste período">' + esc(f.idesc || '') + '</textarea></div>' +
+        amountFieldVal('iamt', 'Valor do serviço', f.iamt) +
+      '</section>' +
+      '<section class="' + CARD + ' p-gutter-xl flex flex-col gap-gutter-md"><h2 class="' + H2 + '">Recebimento</h2>' +
+        field('idue', 'Vencimento', 'type="date" required value="' + esc(f.idue || ymd(due)) + '"') +
+        field('ikey', 'Sua chave PIX para receber', 'required autocomplete="off" value="' + esc(f.ikey || (S.brand && S.brand.pixKey) || S.user.email || '') + '"', 'O QR Code do invoice manda o pagamento para esta chave.') +
+      '</section>' +
+      errBox('ierr') +
+      '<button class="' + B_PRI + ' w-full">' + I('receipt_long', 'text-title-md') + 'Gerar invoice com boleto e QR Code</button>' +
+    '</form>' +
+    '<section class="' + CARD + ' px-gutter-lg pt-gutter-lg"><h2 class="' + H2 + '">Invoices e boletos emitidos</h2>' + (list || '<p class="' + MUT + ' py-gutter-lg">Nenhum ainda.</p>') + '</section>');
 };
 
 /* ---------- Sacar ---------- */
@@ -862,7 +1035,7 @@ function openTx(id) {
   const bg = document.createElement('div'); bg.className = 'modal-bg fixed inset-0 z-40 bg-brand-navy/50 flex items-end justify-center';
   bg.innerHTML = '<div class="modal sheet w-full max-w-md bg-light-surface text-light-on-surface rounded-t-xl px-page-margin pt-section pb-[calc(24px+env(safe-area-inset-bottom))] flex flex-col gap-gutter-lg shadow-lg max-h-[88vh] overflow-y-auto" role="dialog" aria-modal="true" aria-label="Comprovante"><div class="flex items-center justify-between"><h2 class="font-headline text-headline-md">Comprovante</h2><button data-close aria-label="Fechar" class="' + ICB + 'bg-light-surface-container">' + I('close') + '</button></div>' +
     '<div class="text-center"><span class="' + BADGE_OK + '">' + I('check_circle', 'text-label-lg', 1) + 'Concluído</span><p class="font-headline text-headline-lg mt-gutter-sm ' + NUM + (t.dir === 'in' ? ' text-light-tertiary' : '') + '">' + (t.dir === 'in' ? '+ ' : '− ') + brl(t.amount) + '</p></div><div class="' + CARD + ' px-gutter-lg shadow-none">' +
-    [['Descrição', esc(t.label)], ['Data', new Date(t.at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })], ['Categoria', esc(t.cat || '—')], ['Forma', { pix: 'PIX', send: '@usuário', qr: 'QR Code', boleto: 'Boleto', card: 'Cartão de crédito virtual', fatura: 'Pagamento de fatura', goal: 'Meta', charge: 'Cobrança QR', withdraw: 'Saque PIX', vault: 'Cofre' }[t.kind] || '—'], ['Mensagem', esc(t.note || '—')], ['Código', '<span class="font-mono text-mono-sm">' + t.id.toUpperCase() + '</span>']].map(([a, b]) => kv(a, b)).join('') +
+    [['Descrição', esc(t.label)], ['Data', new Date(t.at).toLocaleString('pt-BR', { dateStyle: 'long', timeStyle: 'short' })], ['Categoria', esc(t.cat || '—')], ['Forma', { payroll: 'Folha de pagamento (PIX)', pix: 'PIX', send: '@usuário', qr: 'QR Code', boleto: 'Boleto', card: 'Cartão de crédito virtual', fatura: 'Pagamento de fatura', goal: 'Meta', charge: 'Cobrança QR', withdraw: 'Saque PIX', vault: 'Cofre' }[t.kind] || '—'], ['Mensagem', esc(t.note || '—')], ['Código', '<span class="font-mono text-mono-sm">' + t.id.toUpperCase() + '</span>']].map(([a, b]) => kv(a, b)).join('') +
     '</div><button class="' + B_TON + ' w-full" data-copy="Comprovante Soberano ' + t.id.toUpperCase() + ' · ' + esc(t.label) + ' · ' + brl(t.amount) + '">' + I('content_copy', 'text-title-md') + 'Copiar comprovante</button></div>';
   document.body.appendChild(bg); bg.querySelector('[data-close]').focus();
   const close = () => { bg.remove(); document.removeEventListener('keydown', esck); };

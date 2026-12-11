@@ -46,12 +46,49 @@ document.addEventListener('click', (e) => {
   const ga = e.target.closest('[data-gadd]'); if (ga) { const gl = S.goals.find((x) => x.id === ga.dataset.gadd); if (balance() < 10000) { toast('Saldo insuficiente'); return; } gl.saved += 10000; addTx({ dir: 'out', kind: 'goal', label: 'Guardado em ' + gl.name, amount: 10000, cat: 'Metas' }); toast('R$ 100 guardados em ' + gl.name); render(); return; }
   const go2 = e.target.closest('[data-gout]'); if (go2) { const gl = S.goals.find((x) => x.id === go2.dataset.gout); if (!gl.saved) { toast('Essa meta está vazia'); return; } addTx({ dir: 'in', kind: 'goal', label: 'Resgate de ' + gl.name, amount: gl.saved, cat: 'Metas' }); gl.saved = 0; save(); toast('Valor resgatado para o saldo'); render(); return; }
   const cpay = e.target.closest('[data-chgpay]'); if (cpay) { const c = S.charges.find((x) => x.id === cpay.dataset.chgpay); c.paid = true; addTx({ dir: 'in', kind: 'charge', label: 'Cobrança recebida' + (c.desc ? ' · ' + c.desc : ''), amount: c.amount, cat: 'Entradas' }); toast('Pagamento recebido'); render(); return; }
-  const bpay = e.target.closest('[data-bolpay]'); if (bpay) { const c = S.boletos.find((x) => x.id === bpay.dataset.bolpay); c.paid = true; addTx({ dir: 'in', kind: 'boleto', label: 'Boleto pago por ' + c.payer, amount: c.amount, cat: 'Entradas' }); toast('Boleto compensado'); render(); return; }
+  const bpay = e.target.closest('[data-bolpay]'); if (bpay) { const c = S.boletos.find((x) => x.id === bpay.dataset.bolpay); if (!c || c.paid) return; c.paid = true; addTx({ dir: 'in', kind: 'boleto', label: (c.number ? 'Invoice ' + c.number + ' pago por ' : 'Boleto pago por ') + (c.client || c.payer), amount: c.amount, cat: 'Entradas' }); toast('Pagamento recebido'); render(); return; }
+  const iop = e.target.closest('[data-invopen]'); if (iop) { tmp.inv = S.boletos.find((x) => x.id === iop.dataset.invopen) || null; render(); return; }
+  const ei = e.target.closest('[data-empinc]'); if (ei) { const em = (S.employees || []).find((x) => x.id === ei.dataset.empinc); if (em) { em.active = ei.checked; save(); render(); } return; }
+  const ee = e.target.closest('[data-empedit]'); if (ee) { tmp.fo = 'edit'; tmp.emp = ee.dataset.empedit; render(); return; }
   const ak = e.target.closest('[data-ask]'); if (ak) { ask(ak.dataset.ask); return; }
   const a = e.target.closest('[data-act]'); if (!a) return; const act = a.dataset.act;
 
   if (act === 'pwvis') { tmp.le = val('le'); tmp.lp = $('#lp') ? $('#lp').value : ''; tmp.showPw = !tmp.showPw; render(); return; }
   if (act === 'forgot') { toast('No protótipo, use qualquer senha com 6+ caracteres ou entre pela conta demo.'); return; }
+  if (act === 'iprint') { printInvoice(); return; }
+  if (act === 'ishare') {
+    const v = tmp.inv; if (!v) return;
+    const txt = 'Invoice ' + (v.number || '') + ' · ' + brl(v.amount) + ' · vence ' + dBR(v.due) + (v.pix ? '\n\nPIX copia e cola:\n' + v.pix : '') + (v.line ? '\n\nBoleto:\n' + v.line : '');
+    if (navigator.share) navigator.share({ title: 'Invoice ' + (v.number || ''), text: txt }).catch(() => {}); else { copy(txt); }
+    return;
+  }
+  if (act === 'ilogodel') { saveInvDraft(); if (S.brand) S.brand.logo = ''; save(); render(); return; }
+  if (act === 'fnew') { tmp.fo = 'edit'; tmp.emp = null; render(); return; }
+  if (act === 'fcancel') { tmp.fo = 'list'; tmp.emp = null; tmp.fdone = null; render(); return; }
+  if (act === 'fpay1') { if ((S.employees || []).some((x) => x.active)) { tmp.fo = 'confirm'; render(); } return; }
+  if (act === 'fdel') { const i = (S.employees || []).findIndex((x) => x.id === tmp.emp); if (i >= 0) { const n = S.employees[i].name; S.employees.splice(i, 1); save(); toast(n + ' saiu da folha'); } tmp.fo = 'list'; tmp.emp = null; render(); return; }
+  if (act === 'fpay2') {
+    const list = (S.employees || []).filter((x) => x.active);
+    const total = list.reduce((sum, x) => sum + x.salary, 0);
+    if (!list.length || total > balance()) { render(); return; }
+    const at = iso(today());
+    const p = { id: uid(), at, total, items: list.map((x) => ({ name: x.name, pix: x.pix, amount: x.salary })) };
+    for (const x of list) addTx({ dir: 'out', kind: 'payroll', label: 'Salário · ' + x.name, amount: x.salary, cat: 'Folha de pagamento', note: 'PIX ' + x.pix, at });
+    S.payrolls = (S.payrolls || []).concat(p).slice(-24); save();
+    tmp.fo = 'done'; tmp.fdone = p; render(); return;
+  }
+  if (act === 'demopj') {
+    S = seed({ email: 'financeiro@ateliesoberano.com.br', handle: 'atelie.soberano' });
+    S.kycData = { type: 'pj', name: 'Fernanda Silva Oliveira', cpf: '412.890.318-04', phone: '(11) 98432-1904', birth: '1996-05-14', company: 'Ateliê Soberano Comércio Ltda', cnpj: '11.222.333/0001-81', fantasy: 'Ateliê Soberano' };
+    S.company = companyFrom(S.kycData);
+    S.employees = [
+      { id: uid(), name: 'Marcos Vinícius Rocha', cpf: '529.982.247-25', role: 'Vendedor', pix: 'marcos.rocha@email.com', salary: 280000, active: true },
+      { id: uid(), name: 'Juliana Freitas', cpf: '153.509.460-56', role: 'Designer', pix: '(11) 97765-4321', salary: 420000, active: true },
+      { id: uid(), name: 'Pedro Henrique Lima', cpf: '071.416.380-31', role: 'Auxiliar administrativo', pix: 'pedro.lima@email.com', salary: 210000, active: true }
+    ];
+    S.txs.push({ id: uid(), dir: 'in', kind: 'pix', label: 'Recebimento de clientes', amount: 1500000, at: daysAgo(2, 10, 5), cat: 'Entradas' });
+    save(); navStack = []; tmp = {}; go('conta'); return;
+  }
   if (act === 'demo') { S = seed({ email: 'fernanda@email.com', handle: 'fernanda.silva' }); S.kycData = { name: 'Fernanda Silva Oliveira', cpf: '412.890.318-04', phone: '(11) 98432-1904', birth: '1996-05-14' }; save(); navStack = []; tmp = {}; go('conta'); return; }
   if (act === 'go-cofre-move') { tmp = { ct: 'move', vm: 'in' }; go('cofre'); return; }
   if (act === 'go-cofre-calc') { tmp = { ct: 'calc' }; go('cofre'); return; }
@@ -61,7 +98,14 @@ document.addEventListener('click', (e) => {
   if (act === 'k0') { if (!$('#kt').checked) { err('kerr', 'Você precisa aceitar os termos para continuar.'); return; } S.kycData = Object.assign(S.kycData || {}, { terms: true }); save(); tmp.k = 1; render(); return; }
   if (act === 'kdemofile') { const fld = a.dataset.field; S.kycData = Object.assign(S.kycData || {}, { [fld]: fld === 'docName' ? 'documento-frente-verso.jpg' : 'selfie-verificacao.jpg' }); save(); render(); return; }
   if (act === 'knext') { tmp.k = (tmp.k || 0) + 1; render(); if (tmp.k === 4) setTimeout(() => { tmp.approved = true; if (current() === 'cadastro' || current() === 'verificacao') render(); }, 1800); return; }
-  if (act === 'kdone') { const kd = S.kycData; S = seed(S.user || { email: 'voce@email.com', handle: 'voce' }); S.kycData = kd; save(); navStack = []; tmp = {}; go('conta'); return; }
+  if (act === 'ktype') {
+    // guarda o que já foi digitado antes de redesenhar
+    S = S || { logged: false, user: null };
+    S.kycData = Object.assign(S.kycData || {}, { name: val('kn'), cpf: val('kc'), birth: val('kb') || (S.kycData || {}).birth, phone: val('kp'), company: val('kr'), cnpj: val('kj'), fantasy: val('kf') });
+    S.user = Object.assign(S.user || {}, { email: val('se'), handle: val('su') });
+    tmp.sp = $('#sp') ? $('#sp').value : tmp.sp; tmp.ktype = a.dataset.v; render(); return;
+  }
+  if (act === 'kdone') { const kd = S.kycData; S = seed(S.user || { email: 'voce@email.com', handle: 'voce' }); S.kycData = kd; if (kd && kd.type === 'pj') S.company = companyFrom(kd); save(); navStack = []; tmp = {}; go('conta'); return; }
   if (act === 'depok') { addTx({ dir: 'in', kind: 'pix', label: 'Depósito por PIX', amount: tmp.dep.amount, cat: 'Entradas' }); tmp.dep.done = true; render(); return; }
   if (act === 'sndedit') { tmp.snd.confirm = false; render(); const fEl = $('#sa'); if (fEl) fEl.value = fmtCents(tmp.snd.amount); return; }
   if (act === 'sndok') {
@@ -126,8 +170,12 @@ document.addEventListener('submit', (e) => {
     if (!/^[a-z0-9_.]{3,20}$/.test(u)) return err('kerr', 'O @usuário precisa ter de 3 a 20 caracteres: letras minúsculas, números, ponto ou _.');
     if (contacts.some((c) => c.u === u)) return err('kerr', '@' + u + ' já está em uso. Tente outro.');
     if (pw.length < 8) return err('kerr', 'A senha precisa de pelo menos 8 caracteres.');
+    const pj = (tmp.ktype || (S && S.kycData && S.kycData.type) || 'pf') === 'pj';
+    if (pj && val('kr').length < 3) return err('kerr', 'Informe a razão social da empresa.');
+    if (pj && !cnpjValid(val('kj'))) return err('kerr', 'CNPJ inválido. Confira os 14 números.');
     S = Object.assign(S || {}, { logged: true, kyc: 'pending', user: { email: em, handle: u } });
-    S.kycData = Object.assign(S.kycData || {}, { name: val('kn'), cpf: val('kc'), birth: val('kb'), phone: val('kp') });
+    S.kycData = Object.assign(S.kycData || {}, { name: val('kn'), cpf: val('kc'), birth: val('kb'), phone: val('kp'), type: pj ? 'pj' : 'pf' },
+      pj ? { company: val('kr'), cnpj: fmtCnpj(val('kj')), fantasy: val('kf') } : { company: '', cnpj: '', fantasy: '' });
     save(); tmp.sp = pw; tmp.k = 2; render();
   }
   if (k === 'dep') { const v = parseMoney(val('da')); if (v < 100) return err('derr', 'O depósito mínimo é R$ 1,00.'); tmp.dep = { amount: v, id: uid() }; render(); }
@@ -140,6 +188,41 @@ document.addEventListener('submit', (e) => {
     Object.assign(tmp.snd, { amount: v, source: src, note: val('sn'), confirm: true }); render();
   }
   if (k === 'chg') { const v = parseMoney(val('ca')); if (v < 100) return err('cerr', 'O valor mínimo é R$ 1,00.'); const c = { id: uid(), amount: v, desc: val('cd'), paid: false }; S.charges.push(c); save(); tmp.chg = c; render(); }
+  if (k === 'inv') {
+    const amt = parseMoney(val('iamt')), st0 = val('istart'), en = val('iend'), due = val('idue'), num = val('inum');
+    const key = pixKeyNormalize(val('ikey'));
+    const todayIso = iso(today()).slice(0, 10);
+    if (val('iname').length < 2) return err('ierr', 'Informe o nome do cliente.');
+    if (!/[A-Za-z0-9]/.test(num)) return err('ierr', 'Informe o número do invoice.');
+    if (S.boletos.some((x) => x.number && x.number.toLowerCase() === num.toLowerCase())) return err('ierr', 'Já existe um invoice com esse número.');
+    if (!st0 || !en) return err('ierr', 'Informe o início e o fim do serviço.');
+    if (en < st0) return err('ierr', 'A data final do serviço é antes da data de início.');
+    if (amt < 500) return err('ierr', 'O valor mínimo é R$ 5,00.');
+    if (amt > 9999999999) return err('ierr', 'Valor acima do máximo de um boleto.');
+    if (!due || due < todayIso) return err('ierr', 'O vencimento precisa ser hoje ou depois.');
+    if (!key) return err('ierr', 'Chave PIX inválida. Use e-mail, celular com DDD, CPF, CNPJ ou chave aleatória.');
+    const iss = issuerOf();
+    const codes = boletoCodes({ dueIso: due, amountCents: amt, ref: num });
+    const v = {
+      id: uid(), number: num, client: val('iname'), clientDoc: val('idoc'), start: st0, end: en, serviceType: val('itype'), desc: val('idesc'),
+      amount: amt, due, createdAt: todayIso, issuer: iss, pixKey: key.key, line: codes.linha, barras: codes.barras, paid: false,
+      pix: pixBRCode({ key: key.key, name: iss.name, city: (S.company && S.company.city) || 'SAO PAULO', amountCents: amt, txid: num })
+    };
+    S.brand = Object.assign(S.brand || {}, { pixKey: val('ikey') });
+    S.boletos.push(v); save(); tmp.invd = null; tmp.inv = v; render();
+  }
+  if (k === 'emp') {
+    const name = val('en'), cpf = val('ec'), pixRaw = val('ep'), sal = parseMoney(val('es'));
+    if (name.split(/\s+/).length < 2) return err('eerr', 'Digite o nome completo do funcionário.');
+    if (!cpfValid(cpf)) return err('eerr', 'CPF inválido. Confira os 11 números.');
+    if (!pixKeyNormalize(pixRaw)) return err('eerr', 'Chave PIX inválida. Use e-mail, celular com DDD, CPF, CNPJ ou chave aleatória.');
+    if (sal < 100) return err('eerr', 'Informe o salário.');
+    S.employees = S.employees || [];
+    const cur = S.employees.find((x) => x.id === tmp.emp);
+    const data = { name, cpf: fmtCpf(cpf), role: val('er'), pix: pixRaw, salary: sal };
+    if (cur) Object.assign(cur, data); else S.employees.push(Object.assign({ id: uid(), active: true }, data));
+    save(); toast(cur ? 'Dados atualizados' : name.split(' ')[0] + ' entrou na folha'); tmp.fo = 'list'; tmp.emp = null; render();
+  }
   if (k === 'bol') {
     const v = parseMoney(val('ba'));
     if (!val('bp')) return err('berr', 'Informe o nome de quem vai pagar.');
@@ -205,10 +288,19 @@ document.addEventListener('input', (e) => {
   if (t.id === 'sq') { tmp.sq = t.value; const pos = t.selectionStart; render(); const n = $('#sq'); n.focus(); n.setSelectionRange(pos, pos); }
   if (t.id === 'rc') { const v = parseMoney(t.value); tmp.calc = v; $('#rres').innerHTML = calcRes(v); document.querySelectorAll('[data-calc]').forEach((c) => c.setAttribute('aria-pressed', Number(c.dataset.calc) === v)); }
   if (t.dataset.mask === 'cpf') { const d = t.value.replace(/\D/g, '').slice(0, 11); t.value = d.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2'); }
+  if (t.dataset.mask === 'cnpj') t.value = fmtCnpj(t.value);
   if (t.dataset.mask === 'tel') { const d = t.value.replace(/\D/g, '').slice(0, 11); t.value = d.length > 2 ? '(' + d.slice(0, 2) + ') ' + (d.length > 7 ? d.slice(2, d.length - 4) + '-' + d.slice(-4) : d.slice(2)) : d; }
 });
 
 document.addEventListener('change', (e) => {
+  if (e.target.id === 'ilogo') {
+    const file = e.target.files && e.target.files[0];
+    saveInvDraft();
+    shrinkImage(file, 320).then((url) => { S.brand = Object.assign(S.brand || {}, { logo: url }); save(); render(); toast('Logo salva'); })
+      .catch((er) => { toast(er.message); });
+    return;
+  }
+  if (e.target.id === 'fday' && S.company) { S.company.payDay = Number(e.target.value); save(); toast('Pagamento todo dia ' + S.company.payDay); return; }
   const t = e.target;
   if (t.dataset.kfile && t.files[0]) { S.kycData = Object.assign(S.kycData || {}, { [t.dataset.kfile]: t.files[0].name }); save(); render(); }
   if (t.dataset.pay && t.files[0]) {
@@ -237,3 +329,23 @@ window.addEventListener('hashchange', () => {
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tmp.bell) { tmp.bell = false; render(); } });
 render();
+
+// Guarda o que já foi digitado no invoice antes de redesenhar a tela.
+function saveInvDraft() {
+  const ids = ['iname', 'idoc', 'inum', 'istart', 'iend', 'itype', 'idesc', 'idue', 'ikey'];
+  const d = {}; for (const id of ids) d[id] = val(id);
+  d.iamt = parseMoney(val('iamt'));
+  tmp.invd = d;
+}
+
+// Baixar PDF: imprime só o invoice (no celular, "Salvar como PDF").
+function printInvoice() {
+  const doc = $('#invdoc'); if (!doc) return;
+  let root = $('#print-root');
+  if (!root) { root = document.createElement('div'); root.id = 'print-root'; document.body.appendChild(root); }
+  root.innerHTML = doc.outerHTML.replace('id="invdoc"', 'id="invdoc-print"');
+  document.body.classList.add('printing');
+  const done = () => { document.body.classList.remove('printing'); root.innerHTML = ''; window.removeEventListener('afterprint', done); };
+  window.addEventListener('afterprint', done);
+  setTimeout(() => window.print(), 50);
+}
