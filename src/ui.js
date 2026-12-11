@@ -206,7 +206,7 @@ routes.inicio = () => {
             '<span class="' + LBL + '">E-mail ou @usuário</span>' +
             '<div class="relative flex items-center">' +
               I('alternate_email', 'text-title-lg absolute left-gutter-lg text-light-on-surface-variant pointer-events-none') +
-              '<input id="le" type="text" value="' + esc(tmp.le != null ? tmp.le : '@fernanda.silva') + '" placeholder="voce@email.com ou @usuario" autocomplete="username" class="' + INP + ' pl-11">' +
+              '<input id="le" type="text" value="' + esc(tmp.le || '') + '" placeholder="voce@email.com ou @usuario" autocomplete="username" class="' + INP + ' pl-11">' +
             '</div>' +
           '</label>' +
           '<div class="w-full flex flex-col gap-gutter-xs">' +
@@ -216,7 +216,7 @@ routes.inicio = () => {
             '</div>' +
             '<div class="relative flex items-center">' +
               I('lock', 'text-title-lg absolute left-gutter-lg text-light-on-surface-variant pointer-events-none') +
-              '<input id="lp" type="' + (pwVisible ? 'text' : 'password') + '" value="' + esc(tmp.lp != null ? tmp.lp : 'soberano123') + '" autocomplete="current-password" placeholder="Digite sua senha" class="' + INP + ' pl-11 pr-11">' +
+              '<input id="lp" type="' + (pwVisible ? 'text' : 'password') + '" value="' + esc(tmp.lp || '') + '" autocomplete="current-password" placeholder="Digite sua senha" class="' + INP + ' pl-11 pr-11">' +
               '<button type="button" data-act="pwvis" aria-label="' + (pwVisible ? 'Ocultar senha' : 'Mostrar senha') + '" class="absolute right-gutter-md text-light-on-surface-variant hover:text-light-on-surface p-gutter-xs rounded-full cursor-pointer">' +
                 I(pwVisible ? 'visibility_off' : 'visibility', 'text-title-lg') +
               '</button>' +
